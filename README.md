@@ -1,433 +1,633 @@
-# Multi-Category Image Classification System Using Transfer Learning
+Multi-Category Image Classification System
 
-**An Intelligent Image Classification Platform Using Specialized Deep Learning Models**
+An Intelligent, Modular Image Classification Platform Powered by Deep Learning & Transfer Learning
 
-## 1. Project Overview
+<p align="center">One Platform. Multiple Domains. Specialized AI Models.
 
-The Multi-Category Image Classification System is an AI-powered application designed to identify and classify images belonging to multiple categories using Deep Learning and Transfer Learning.
+A modular computer vision system designed to identify image domains and perform fine-grained classification using specialized deep learning models.
 
-Unlike traditional image classification systems that use a single model for a specific dataset, this project aims to develop a unified platform that can handle different categories of images through specialized classification models.
+</p><p align="center">"Python" (https://img.shields.io/badge/Python-3.10%2B-blue?logo=python)
+"TensorFlow" (https://img.shields.io/badge/TensorFlow-Deep%20Learning-orange?logo=tensorflow)
+"Keras" (https://img.shields.io/badge/Keras-Model%20Development-red?logo=keras)
+"MobileNetV2" (https://img.shields.io/badge/Architecture-MobileNetV2-green)
+"Streamlit" (https://img.shields.io/badge/Interface-Streamlit-ff4b4b?logo=streamlit)
+"OpenCV" (https://img.shields.io/badge/Computer%20Vision-OpenCV-blue?logo=opencv)
+"Status" (https://img.shields.io/badge/Project-In%20Development-yellow)
 
-The system accepts an uploaded image, identifies its category, and routes it to the appropriate classification model to generate a prediction along with its confidence score.
+</p>---
 
-The initial implementation focuses on four major categories:
+01. Overview
 
-- **Roads:** Identifies road conditions such as normal roads, potholes, and cracks.
-- **Crops:** Identifies crop diseases and healthy crop conditions.
-- **Fruits:** Classifies different types of fruits.
-- **Animals:** Identifies different animal categories.
+The Multi-Category Image Classification System is a modular Artificial Intelligence platform that brings multiple domain-specific image classification capabilities into a single unified application.
 
-The project uses MobileNetV2 with Transfer Learning as the initial model architecture to develop efficient image classification models.
+Traditional image classification solutions are commonly developed for individual domains, requiring separate applications and independent prediction pipelines for different classification tasks.
 
-## 2. Problem Statement
+This project explores a more scalable approach through a two-stage classification architecture:
 
-Most existing image classification systems are designed to recognize objects within a single domain. For example, a road classification model may only identify road conditions, while a fruit classification model may only recognize different fruits.
+1. Category Identification: Determines the domain to which an input image belongs.
+2. Specialized Classification: Routes the image to the corresponding domain-specific deep learning model for detailed classification.
 
-This creates a limitation when users need to classify images belonging to different domains through a single application.
+Rather than relying on one generalized classifier for every task, the platform maintains independently trained classification models for different domains.
 
-The proposed system addresses this limitation by developing a unified multi-category classification platform that combines category detection with specialized classification models.
+The initial implementation supports four domains:
 
-## 3. Objectives
+Domain| Classification Objective| Example Classes
+Road Analysis| Road condition identification| Normal, Pothole, Crack
+Crop Analysis| Crop health and disease identification| Healthy, Diseased
+Fruit Recognition| Fruit identification| Apple, Banana, Mango, Orange
+Animal Recognition| Animal classification| Dataset-dependent animal classes
 
-- Develop a unified image classification application.
-- Support multiple image categories within one platform.
-- Implement Transfer Learning using MobileNetV2.
-- Develop specialized classification models for individual categories.
-- Automate image preprocessing and classification.
-- Display predicted labels and confidence scores.
-- Evaluate model performance using standard classification metrics.
-- Provide a simple and user-friendly interface for image uploads.
+The initial model architecture is based on MobileNetV2 with Transfer Learning, providing a lightweight foundation for developing multiple specialized computer vision models.
 
-## 4. Proposed System Architecture
+The architecture is designed to support additional domains without requiring a complete redesign of the existing system.
 
-The system follows a modular architecture consisting of multiple specialized classification models.
+02. Problem Definition
 
-### System Workflow
+Image classification systems are frequently designed around a single classification domain.
 
-```text
-             USER
-               |
-               v
-          Upload Image
-               |
-               v
-         Image Validation
-               |
-               v
-        Image Preprocessing
-               |
-               v
-        Category Detection
-               |
-               v
-        Category Selection
-               |
-       +-------+-------+-------+
-       |       |       |       |
-       v       v       v       v
-     Roads   Crops   Fruits  Animals
-     Model   Model   Model    Model
-       |       |       |       |
-       +-------+-------+-------+
-               |
-               v
-       Classification Result
-               |
-               v
-          Predicted Class
-         Confidence Score
-               |
-               v
-          Display Result
-```
+For example:
 
-### Main Components
+- A road inspection model identifies road surface conditions.
+- A crop disease model identifies agricultural diseases.
+- A fruit classifier recognizes different fruit varieties.
+- An animal classifier identifies animal categories.
 
-**1. Image Input Module**
+These systems generally operate independently and do not provide a unified mechanism for handling images from different domains.
 
-Allows users to upload images through the application interface.
+This creates architectural limitations when multiple classification tasks need to be accessed through a common interface.
 
-**2. Image Preprocessing Module**
+Proposed Solution
 
-Prepares images for model prediction through resizing, normalization and other necessary preprocessing operations.
+This project introduces a modular multi-domain classification architecture that integrates:
 
-**3. Category Detection Module**
+- An image validation and preprocessing pipeline.
+- A category identification mechanism.
+- Independent domain-specific classification models.
+- A centralized prediction and result management layer.
+- A unified application interface.
 
-Identifies which category the uploaded image belongs to and selects the corresponding classification model.
+The objective is to establish a reusable framework where new classification domains can be integrated as independent modules.
 
-**4. Specialized Classification Models**
+03. System Architecture
 
-Each category has its own classification model trained to recognize specific classes.
+The platform follows a modular, two-stage inference architecture.
 
-**5. Prediction Module**
+High-Level Architecture
 
-Generates the predicted class and corresponding confidence score.
+flowchart TD
+    A[User / Image Upload] --> B[Image Validation]
+    B --> C[Image Preprocessing]
+    C --> D[Category Identification Engine]
 
-**6. Result Display Module**
+    D --> E{Detected Category}
 
-Displays the classification results in an understandable format.
+    E -->|Roads| F[Road Classifier]
+    E -->|Crops| G[Crop Classifier]
+    E -->|Fruits| H[Fruit Classifier]
+    E -->|Animals| I[Animal Classifier]
 
-## 5. Categories and Classification Tasks
+    F --> J[Prediction Engine]
+    G --> J
+    H --> J
+    I --> J
 
-| Category | Classification Examples |
-|---|---|
-| Roads | Normal Roads, Potholes, Cracks |
-| Crops | Healthy Crops, Crop Diseases |
-| Fruits | Apple, Banana, Orange, Mango |
-| Animals | Different Animal Classes |
+    J --> K[Confidence Evaluation]
+    K --> L[Result Processing]
+    L --> M[Unified Result Interface]
 
-The classification classes can be expanded as additional datasets become available. Final classes will be decided based on dataset availability and project requirements.
+Architectural Layers
 
-## 6. Technologies Used
+Layer 1 — Input Management
 
-| Technology | Purpose |
-|---|---|
-| Python | Core programming language |
-| TensorFlow | Deep Learning framework |
-| Keras | Model development |
-| MobileNetV2 | Transfer Learning architecture |
-| Streamlit | Application interface |
-| NumPy | Numerical operations |
-| Pandas | Dataset management |
-| OpenCV | Image processing |
-| Pillow | Image handling |
-| Scikit-learn | Model evaluation |
-| Matplotlib | Visualization |
-| Seaborn | Performance visualization |
-| Jupyter Notebook | Experimentation and development |
+Responsible for receiving images, validating supported formats, checking image integrity and managing input constraints.
 
-## 7. Methodology
+Layer 2 — Image Processing
 
-The project follows a structured Machine Learning and Deep Learning workflow.
+Performs image resizing, pixel preprocessing, format conversion and other transformations required by the models.
 
-### Step 1: Dataset Collection
+Layer 3 — Category Identification
 
-Collect image datasets for the four supported categories:
+Determines the most appropriate classification domain.
 
-- Road condition datasets.
-- Crop disease datasets.
-- Fruit image datasets.
-- Animal image datasets.
+This component must be implemented independently from the specialized classifiers. It can initially use a dedicated category classifier and can later be extended with more advanced recognition approaches.
 
-Publicly available datasets will be used, with their original sources and licenses documented.
+Layer 4 — Domain-Specific Inference
 
-### Step 2: Data Preprocessing
+Contains independent classification models for each supported category.
 
-Images undergo preprocessing before being provided to the classification models.
+Each model has its own:
 
-The preprocessing operations include:
+- Training dataset.
+- Class labels.
+- Model parameters.
+- Evaluation results.
+- Saved model artifact.
 
-- Image resizing to 224 × 224 pixels.
-- Pixel normalization.
-- Image format validation.
-- Dataset organization.
-- Removal of invalid or corrupted images.
+Layer 5 — Prediction Management
 
-### Step 3: Dataset Splitting
+Processes model outputs, associates predictions with their class labels, evaluates confidence thresholds and handles uncertain predictions.
 
-The collected datasets are divided into three subsets:
+Layer 6 — Presentation
 
-| Dataset | Percentage |
-|---|---|
-| Training | 70% |
-| Validation | 15% |
-| Testing | 15% |
+Displays the detected category, predicted class, confidence score and relevant classification information.
 
-Training data is used to train the models, validation data is used to monitor performance, and testing data is used for final evaluation.
+04. Core Technical Approach
 
-### Step 4: Data Augmentation
+4.1 Transfer Learning
 
-Data augmentation is applied to training images to improve model generalization.
+The project uses Transfer Learning to reduce the computational requirements of training individual image classification models.
 
-Possible augmentation techniques include:
+Instead of initializing an entire convolutional neural network with random weights, pretrained feature representations are reused and adapted to the target classification datasets.
 
-- Rotation.
-- Horizontal flipping.
-- Zooming.
+4.2 MobileNetV2
+
+MobileNetV2 is selected as the initial backbone architecture because of its computational efficiency and suitability for lightweight computer vision applications.
+
+Its architecture uses:
+
+- Depthwise separable convolutions.
+- Inverted residual blocks.
+- Linear bottlenecks.
+- Efficient feature extraction.
+
+Official architecture reference:
+
+https://arxiv.org/abs/1801.04381
+
+4.3 Model Development Strategy
+
+Each classification domain follows an independent model development pipeline.
+
+flowchart TD
+    A[Domain Dataset] --> B[Dataset Analysis]
+    B --> C[Data Cleaning]
+    C --> D[Preprocessing]
+    D --> E[Data Augmentation]
+    E --> F[Train / Validation / Test Split]
+
+    F --> G[Pretrained MobileNetV2]
+    G --> H[Custom Classification Head]
+    H --> I[Transfer Learning]
+    I --> J[Fine-Tuning]
+    J --> K[Model Evaluation]
+    K --> L[Model Export]
+
+The initial training strategy consists of:
+
+1. Loading pretrained MobileNetV2 weights.
+2. Excluding the original classification head.
+3. Adding a custom classification head.
+4. Freezing the pretrained feature extractor during initial training.
+5. Training the newly added classification layers.
+6. Optionally unfreezing selected layers for fine-tuning.
+7. Evaluating the trained model.
+8. Exporting the model for inference.
+
+The same development methodology is applied independently to all four domains.
+
+05. Model Registry
+
+The system maintains separate model artifacts for each classification domain.
+
+Model| Responsibility| Architecture
+Category Detector| Domain identification| To be implemented
+Road Classifier| Road condition recognition| MobileNetV2
+Crop Classifier| Crop health and disease recognition| MobileNetV2
+Fruit Classifier| Fruit recognition| MobileNetV2
+Animal Classifier| Animal identification| MobileNetV2
+
+Each specialized classifier is independently trainable and replaceable.
+
+This separation allows individual models to be improved without retraining the entire classification ecosystem.
+
+06. Dataset Engineering
+
+Dataset quality is a critical component of the proposed architecture.
+
+Each domain requires a dataset with clearly defined classes and appropriate training, validation and testing distributions.
+
+Dataset Organization
+
+dataset/
+│
+├── raw/
+│   ├── roads/
+│   ├── crops/
+│   ├── fruits/
+│   └── animals/
+│
+├── processed/
+│   ├── roads/
+│   │   ├── train/
+│   │   ├── validation/
+│   │   └── test/
+│   │
+│   ├── crops/
+│   ├── fruits/
+│   └── animals/
+│
+└── metadata/
+    ├── dataset_sources.csv
+    ├── class_mapping.json
+    └── dataset_statistics.csv
+
+Dataset Preparation
+
+The preprocessing pipeline includes:
+
+- Image integrity verification.
+- Duplicate image detection.
+- Class distribution analysis.
+- Image resizing.
+- Model-specific pixel preprocessing.
+- Dataset partitioning.
+- Data augmentation.
+
+Dataset Splitting Strategy
+
+Subset| Allocation| Purpose
+Training| 70%| Model learning
+Validation| 15%| Hyperparameter selection
+Testing| 15%| Final performance evaluation
+
+Splits should be stratified where appropriate. Related images, such as multiple frames from the same source or images of the same physical sample, should not leak across training and testing sets.
+
+Data Augmentation
+
+Training data may be augmented using:
+
+- Random rotation.
+- Horizontal flipping where semantically valid.
+- Zoom transformations.
 - Width and height shifting.
+- Controlled brightness variations.
 
-Augmentation is applied only to training data.
+Augmentation must preserve the meaning of the original class.
 
-### Step 5: Transfer Learning
+Validation and test datasets must remain free from random training augmentation.
 
-The project uses MobileNetV2, a lightweight convolutional neural network architecture, as the initial pretrained model.
+07. Model Evaluation Framework
 
-Transfer Learning allows the system to reuse features learned from large image datasets instead of training an entire deep learning network from scratch.
+Each specialized model is evaluated independently.
 
-The proposed approach involves:
+Classification Metrics
 
-1. Loading the pretrained MobileNetV2 model.
-2. Removing its original classification head.
-3. Adding custom classification layers.
-4. Training the new classification layers.
-5. Fine-tuning selected pretrained layers when appropriate.
-6. Saving the trained model for prediction.
+Metric| Purpose
+Accuracy| Overall classification correctness
+Precision| Correctness of positive predictions
+Recall| Ability to identify relevant samples
+F1-Score| Balance between precision and recall
+Confusion Matrix| Class-level prediction analysis
 
-Each category will have its own specialized classification model.
+Evaluation Outputs
 
-### Step 6: Model Evaluation
+The evaluation pipeline is designed to generate:
 
-Each specialized model is evaluated using the following metrics:
+- Classification reports.
+- Confusion matrices.
+- Training and validation accuracy curves.
+- Training and validation loss curves.
+- Per-class performance summaries.
 
-- Accuracy.
-- Precision.
-- Recall.
-- F1-score.
-- Confusion Matrix.
+No performance figures are reported until the corresponding models have been trained and evaluated.
 
-These metrics help analyze classification performance and identify areas requiring improvement.
+Generalization and Reliability
 
-### Step 7: Application Integration
+Additional evaluation considerations include:
 
-The trained models are integrated into a unified application.
+- Class imbalance.
+- Overfitting.
+- Incorrect category routing.
+- Out-of-distribution images.
+- Confidence calibration.
+- Performance across different image conditions.
 
-The application accepts an image, determines its category, selects the appropriate specialized model and displays the prediction.
+A high softmax score should not automatically be interpreted as a calibrated probability of correctness.
 
-## 8. Expected Prediction Output
+08. Inference Pipeline
 
-The classification system is designed to generate a consistent output structure.
+The inference engine acts as the central execution layer of the platform.
+
+Prediction Lifecycle
+
+Input Image
+    |
+    v
+Image Validation
+    |
+    v
+Image Preprocessing
+    |
+    v
+Category Detection
+    |
+    v
+Category Confidence Check
+    |
+    v
+Model Selection
+    |
+    v
+Specialized Classification
+    |
+    v
+Prediction Processing
+    |
+    v
+Result Generation
+
+Standardized Prediction Response
+
+All classification models should return a consistent response structure.
 
 Example:
 
-```json
 {
-  "category": "Roads",
-  "predicted_class": "Pothole",
-  "confidence": 0.94,
-  "status": "success"
+    "status": "success",
+    "category": "roads",
+    "predicted_class": "pothole",
+    "confidence": 0.94,
+    "model": "roads_mobilenetv2",
+    "message": "Classification completed successfully"
 }
-```
 
-The confidence value represents the model's prediction score.
+For unsupported or uncertain inputs, the system should return an appropriate status rather than forcing a classification.
 
-The application should also handle unsupported images and uncertain predictions instead of forcing an unreliable classification.
+Example:
 
-## 9. Project Directory Structure
+{
+    "status": "uncertain",
+    "category": null,
+    "predicted_class": null,
+    "confidence": null,
+    "message": "Unable to confidently identify the image category"
+}
 
-```text
+09. Technology Stack
+
+Technology| Application
+Python| Core development
+TensorFlow| Deep learning framework
+Keras| Neural network development
+MobileNetV2| Pretrained CNN backbone
+Streamlit| Interactive application
+OpenCV| Computer vision operations
+Pillow| Image loading and conversion
+NumPy| Numerical processing
+Pandas| Dataset analysis
+Scikit-learn| Evaluation and metrics
+Matplotlib| Model visualizations
+Seaborn| Statistical visualizations
+Jupyter Notebook| Experimentation
+
+10. Repository Architecture
+
 sic-project/
 │
 ├── dataset/
 │   ├── raw/
-│   │   ├── animals/
-│   │   ├── crops/
-│   │   ├── fruits/
-│   │   └── roads/
-│   │
-│   └── processed/
-│       ├── train/
-│       ├── validation/
-│       └── test/
+│   ├── processed/
+│   └── metadata/
 │
 ├── models/
-│   └── classifiers/
-│       ├── animals.keras
-│       ├── crops.keras
-│       ├── fruits.keras
-│       └── roads.keras
+│   ├── classifiers/
+│   │   ├── roads.keras
+│   │   ├── crops.keras
+│   │   ├── fruits.keras
+│   │   └── animals.keras
+│   │
+│   ├── category_detector/
+│   └── checkpoints/
 │
 ├── notebooks/
-│   ├── category_detection.ipynb
 │   ├── dataset_analysis.ipynb
-│   ├── model_evaluation.ipynb
+│   ├── preprocessing.ipynb
+│   ├── category_detection.ipynb
 │   ├── model_training.ipynb
-│   └── preprocessing.ipynb
+│   └── model_evaluation.ipynb
 │
 ├── src/
-│   ├── category_detection.py
-│   ├── data_collection.py
-│   ├── evaluation.py
-│   ├── model_development.py
-│   ├── model_training.py
-│   ├── prediction.py
-│   └── preprocessing.py
+│   ├── data/
+│   │   ├── collection.py
+│   │   ├── validation.py
+│   │   └── preprocessing.py
+│   │
+│   ├── models/
+│   │   ├── architecture.py
+│   │   ├── training.py
+│   │   └── registry.py
+│   │
+│   ├── inference/
+│   │   ├── category_detector.py
+│   │   ├── prediction.py
+│   │   └── routing.py
+│   │
+│   ├── evaluation/
+│   │   ├── metrics.py
+│   │   └── visualization.py
+│   │
+│   └── utils/
+│       ├── configuration.py
+│       └── logging.py
+│
+├── app/
+│   ├── components/
+│   ├── pages/
+│   └── interface.py
+│
+├── tests/
+│   ├── test_preprocessing.py
+│   ├── test_routing.py
+│   └── test_prediction.py
+│
+├── artifacts/
+│   └── evaluation/
 │
 ├── app.py
 ├── setup_project.py
 ├── requirements.txt
-├── README.md
-└── .gitignore
-```
+├── .gitignore
+├── LICENSE
+└── README.md
 
-## 10. Installation and Setup
+Note: This represents the intended modular repository architecture. Components will be added as implementation progresses.
 
-### Prerequisites
+11. Application Interface
 
-- Python 3.9 or later.
-- pip package manager.
+The project uses Streamlit to provide a centralized interface for interacting with the classification pipeline.
+
+Planned Interface Capabilities
+
+- Image upload.
+- Image preview.
+- Automatic category identification.
+- Domain-specific model selection.
+- Predicted class display.
+- Confidence score visualization.
+- Classification status.
+- Error and unsupported-image handling.
+- Model performance visualizations.
+
+The interface will act as the presentation layer, while the underlying model development and inference logic remain separated from the UI.
+
+12. Installation and Execution
+
+Prerequisites
+
+- Python 3.10 or later.
 - Git.
-- Jupyter Notebook (optional).
+- pip.
+- Recommended: 8 GB or more RAM.
+- Optional GPU acceleration.
 
-### Step 1: Clone the Repository
+Clone Repository
 
-```bash
 git clone https://github.com/chetx27/sic-project.git
-```
 
-### Step 2: Navigate to the Project Directory
-
-```bash
 cd sic-project
-```
 
-### Step 3: Create a Virtual Environment
+Create Virtual Environment
 
-```bash
 python -m venv venv
-```
 
-Activate the environment:
+Activate:
 
-**Windows:**
+Windows
 
-```bash
 venv\Scripts\activate
-```
 
-**Linux / macOS:**
+Linux / macOS
 
-```bash
 source venv/bin/activate
-```
 
-### Step 4: Install Dependencies
+Install Dependencies
 
-```bash
 pip install -r requirements.txt
-```
 
-### Step 5: Set Up Project Directories
+Initialize Project
 
-```bash
 python setup_project.py
-```
 
-This creates the required project folders and placeholder files.
+Launch Application
 
-### Step 6: Launch the Application
-
-Once the application implementation and trained models are available, launch the Streamlit interface using:
-
-```bash
 streamlit run app.py
-```
 
-## 11. Model Performance Evaluation
+Application execution requires the corresponding implementation and trained model artifacts to be available.
 
-The performance of each category-specific model will be evaluated independently.
+13. Engineering Considerations
 
-| Metric | Description |
-|---|---|
-| Accuracy | Measures overall classification correctness |
-| Precision | Measures the correctness of positive predictions |
-| Recall | Measures how many actual positive samples are identified |
-| F1-score | Balances precision and recall |
-| Confusion Matrix | Shows correct and incorrect class predictions |
+The project is designed around the following engineering principles.
 
-Performance visualizations will be generated to compare the effectiveness of different classification models.
+Modularity: Each classification domain operates as an independent component.
 
-## 12. Key Features
+Reusability: Shared preprocessing, evaluation and inference utilities reduce duplicated code.
 
-The proposed system aims to provide:
+Scalability: Additional classification domains can be integrated through the model registry and routing architecture.
 
-- Multi-category image classification.
-- Specialized deep learning models.
-- Transfer Learning using MobileNetV2.
-- Automated image preprocessing.
-- Category-based model selection.
-- Prediction confidence scores.
-- Model performance evaluation.
-- Expandable classification categories.
-- User-friendly image upload interface.
+Maintainability: Training, evaluation, inference and presentation logic are separated.
 
-## 13. Future Enhancements
+Reliability: Unsupported inputs and uncertain predictions are handled explicitly.
 
-The project can be extended with the following improvements:
+Reproducibility: Dataset versions, preprocessing configurations, model parameters and evaluation results should be documented.
 
-1. **Additional Categories:** Introduce more classification domains.
-2. **Improved Category Detection:** Develop a more robust category identification mechanism.
-3. **Explainable AI:** Integrate Grad-CAM to visualize important image regions influencing predictions.
-4. **Model Optimization:** Experiment with different pretrained architectures.
-5. **Confidence Calibration:** Improve the reliability of prediction confidence scores.
-6. **Cloud Deployment:** Make the application accessible through an online platform.
-7. **Performance Dashboard:** Provide visual insights into model accuracy and classification results.
-8. **Continuous Model Improvement:** Support periodic dataset updates and model retraining.
+14. Future Development Roadmap
 
-## 14. Current Development Status
+Phase| Development Objective
+Phase 1| Repository architecture and environment setup
+Phase 2| Dataset collection and validation
+Phase 3| Preprocessing and augmentation
+Phase 4| Specialized MobileNetV2 models
+Phase 5| Category detection mechanism
+Phase 6| Model evaluation and optimization
+Phase 7| Unified inference engine
+Phase 8| Streamlit integration
+Phase 9| Testing and deployment
 
-The repository currently contains the initial project structure, dependency configuration and setup script.
+Planned Advanced Enhancements
 
-| Component | Status |
-|---|---|
-| Project structure | Created |
-| Dependency configuration | Created |
-| Dataset collection | Pending |
-| Image preprocessing | Pending |
-| Model development | Pending |
-| Model training | Pending |
-| Model evaluation | Pending |
-| Category detection | Pending |
-| Application interface | Pending |
-| Model integration | Pending |
+Explainable AI
 
-Implementation status will be updated as development progresses.
+Integrate Grad-CAM to visualize image regions contributing to model predictions.
 
-## 15. Expected Outcome
+Advanced Category Identification
 
-The expected outcome is a unified AI-powered image classification platform capable of processing images from multiple domains through specialized deep learning models.
+Explore alternative category detection techniques and evaluate their performance on mixed-domain inputs.
 
-By combining Transfer Learning, category detection and modular model integration, the system aims to provide an expandable and efficient approach to multi-category image classification.
+Model Optimization
 
-## 16. Contributors
+Compare MobileNetV2 against architectures such as EfficientNet and MobileNetV3.
 
-Developed as an academic project.
+Confidence Calibration
 
-**GitHub Repository:**
+Evaluate calibration methods to improve the reliability of model confidence estimates.
 
-https://github.com/chetx27/sic-project
+Model Versioning
+
+Track model artifacts, training configurations and evaluation results across development iterations.
+
+Deployment
+
+Explore cloud-based deployment and containerization for accessible inference services.
+
+15. Current Development Status
+
+The repository is currently in its initial development stage.
+
+Component| Status
+Project architecture| Completed
+Dependency configuration| Completed
+Setup automation| Completed
+Dataset collection| Pending
+Dataset preprocessing| Pending
+Category detection| Pending
+Road classification model| Pending
+Crop classification model| Pending
+Fruit classification model| Pending
+Animal classification model| Pending
+Model evaluation| Pending
+Inference engine| Pending
+Streamlit integration| Pending
+Testing and deployment| Pending
+
+The status table will be updated as individual components are implemented and validated.
+
+16. Expected Outcomes
+
+The completed project aims to deliver a unified computer vision platform that can:
+
+1. Accept images from multiple classification domains.
+2. Identify the appropriate image category.
+3. Route images to specialized deep learning models.
+4. Generate domain-specific classification predictions.
+5. Provide prediction confidence information.
+6. Handle unsupported and uncertain inputs.
+7. Support the integration of additional classification domains.
+
+The broader objective is to demonstrate how independent deep learning models can be orchestrated into a single modular AI application.
+
+17. Research and Technical References
+
+- "MobileNetV2: Inverted Residuals and Linear Bottlenecks" (https://arxiv.org/abs/1801.04381)
+- "TensorFlow Documentation" (https://www.tensorflow.org/)
+- "Keras Documentation" (https://keras.io/)
+- "MobileNetV2 Documentation" (https://www.tensorflow.org/api_docs/python/tf/keras/applications/MobileNetV2)
+- "Streamlit Documentation" (https://docs.streamlit.io/)
+- "Scikit-learn Documentation" (https://scikit-learn.org/stable/)
+
+Dataset sources and their respective licenses will be documented as datasets are selected.
+
+18. Contributors
+
+Developed as an academic Artificial Intelligence and Machine Learning project.
+
+Repository: "github.com/chetx27/sic-project" (https://github.com/chetx27/sic-project)
 
 ---
 
-**Technologies:** Python | TensorFlow | Keras | MobileNetV2 | Streamlit | OpenCV
+<p align="center">MULTI-CATEGORY IMAGE CLASSIFICATION SYSTEM
 
-**Project:** Multi-Category Image Classification Using Transfer Learning
+Building a unified framework for specialized computer vision.
+
+Python · TensorFlow · Keras · MobileNetV2 · Streamlit
+
+</p>
