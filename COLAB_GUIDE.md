@@ -1,19 +1,16 @@
 # Beginner's Guide: Running `preprocessing.ipynb` in Google Colab
 
-This guide walks you step-by-step through running Member 3's **Data Preprocessing & Augmentation** notebook in **Google Colab** to complete the remaining TensorFlow/Keras, MobileNetV2, and Matplotlib verification checks.
+This guide walks you step-by-step through running Member 3's **Data Preprocessing & Augmentation** notebook in **Google Colab** using the **`feature/preprocessing`** branch of `https://github.com/chetx27/sic-project`.
 
-> **Important:** Nothing is modified in or pushed to GitHub. Your original `dataset/raw/` images stay untouched, and all generated reports and charts are saved directly to your **Google Drive**.
+> **Status:** Member 3's preprocessing implementation has already been pushed to the `feature/preprocessing` branch and verified in Google Colab. Original `dataset/raw/` images stay untouched, `.gitignore` already excludes `dataset/processed/`, and all generated reports and charts are saved directly to your **Google Drive**.
 
 ---
 
 ## What You Need Before Starting
 
-Just two files from `C:\Users\nryog\.gemini\antigravity\scratch\sic\`:
+Just open `notebooks/preprocessing.ipynb` from the `feature/preprocessing` branch of `https://github.com/chetx27/sic-project` in Google Colab.
 
-1. `notebooks\preprocessing.ipynb`
-2. `src\preprocessing.py`
-
-*(You do NOT need to upload the images — Colab automatically clones the real `dataset/raw/` folder directly from `https://github.com/chetx27/sic-project`.)*
+*(You do NOT need to manually upload `src/preprocessing.py` or the images — Colab automatically clones the `feature/preprocessing` branch containing both `src/preprocessing.py` and the real `dataset/raw/` folder.)*
 
 ---
 
@@ -21,8 +18,8 @@ Just two files from `C:\Users\nryog\.gemini\antigravity\scratch\sic\`:
 
 ### Step 1: Open Google Colab
 1. Go to [https://colab.research.google.com](https://colab.research.google.com) and sign in with your Google account.
-2. Click **Upload** (top tab in the pop-up window).
-3. Choose `notebooks\preprocessing.ipynb` from your computer.
+2. Click the **GitHub** tab (or upload `notebooks/preprocessing.ipynb` from your local clone).
+3. Select repository `chetx27/sic-project`, branch **`feature/preprocessing`**, and open `notebooks/preprocessing.ipynb`.
 
 ### Step 2: (Optional) Switch to a Faster Runtime
 - Preprocessing and verification work fine on the default **CPU** runtime (~2–4 minutes).
@@ -32,10 +29,8 @@ Just two files from `C:\Users\nryog\.gemini\antigravity\scratch\sic\`:
 1. Click **Runtime → Run all** (or press `Shift + Enter` on each cell one by one so you can read the output).
 2. **When Step 1 runs:**
    - Google will ask permission to **Connect to Google Drive**. Click **Connect to Google Drive** and allow access.
-   - Because `chetx27/sic-project` on GitHub does not contain our new `src/preprocessing.py` yet, Step 1 will show a **Choose Files** button.
-   - Click **Choose Files** and select your local `src\preprocessing.py`. *(Make sure the filename stays `preprocessing.py`.)*
-
-> **Alternative (no upload popup next time):** Create a folder in Google Drive at `MyDrive/sic_member3/src/` and upload `preprocessing.py` there once. The notebook checks that path automatically!
+   - Colab clones the `feature/preprocessing` branch from `https://github.com/chetx27/sic-project` into `/content/sic-project` and loads `src/preprocessing.py` automatically.
+   - *(Optional fallback: if you run the notebook without cloning the branch, Step 1 also checks `MyDrive/sic_member3/src/preprocessing.py` and offers a manual file upload prompt.)*
 
 ### Step 4: Watch Each Verification Step Pass
 As cells run automatically, verify you see:
@@ -76,6 +71,6 @@ As cells run automatically, verify you see:
 
 ## After Running in Colab
 
-1. Confirm all cells completed with **zero errors**.
-2. Share the printed summary tables (from Steps 4, 6, 7) and any screenshots/issues back here so we can review them together.
-3. **Do NOT commit or push anything to GitHub yet** until you review and give explicit approval. Remember to also add `dataset/processed/` to the repository's `.gitignore` before committing.
+1. Confirm all cells completed with **zero errors** (Google Colab verification has been completed by Member 3).
+2. Review the generated CSV summaries and PNG charts saved in Google Drive (`My Drive / sic_member3_output / reports /`).
+3. Keep Member 3 work on the **`feature/preprocessing`** branch and open/review a Pull Request to merge into `main` (`.gitignore` already excludes `dataset/processed/` and generated ZIP backups).
