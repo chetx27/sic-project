@@ -64,3 +64,41 @@ def create_mobilenetv2_model(
     )
 
     return model
+
+# Number of classes in each specialised classifier
+
+SPECIALIZED_CLASS_COUNTS = {
+    "roads": 3,
+    "crops": 2,
+    "fruits": 4,
+    "animals": 10
+}
+
+
+def create_specialized_classifier(
+    category,
+    input_shape=(224, 224, 3),
+    dropout_rate=0.3,
+    freeze_base=True
+):
+    """
+    Create a specialised classifier for a given category.
+    """
+
+    category = category.lower()
+
+    if category not in SPECIALIZED_CLASS_COUNTS:
+        raise ValueError(
+            f"Unknown category: {category}"
+        )
+
+    num_classes = SPECIALIZED_CLASS_COUNTS[category]
+
+    model = create_mobilenetv2_model(
+        num_classes=num_classes,
+        input_shape=input_shape,
+        dropout_rate=dropout_rate,
+        freeze_base=freeze_base
+    )
+
+    return model
