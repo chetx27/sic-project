@@ -22,8 +22,21 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 PROJECT_ROOT = Path(__file__).resolve().parent
 RAW_DATASET_DIR = PROJECT_ROOT / "dataset" / "raw"
 
-DEFAULT_OPENCLIP_MODEL = "ViT-B-32"
-DEFAULT_OPENCLIP_PRETRAINED = "laion2b_s34b_b79k"
+DEFAULT_OPENCLIP_MODEL = "ViT-B-16"
+DEFAULT_OPENCLIP_PRETRAINED = "laion2b_s34b_b88k"
+
+OPENCLIP_CHOICES: Dict[str, Tuple[str, str]] = {
+    "ViT-B-16 (laion2b, sharp — recommended)": ("ViT-B-16", "laion2b_s34b_b88k"),
+    "ViT-B-32 (laion2b, fastest)": ("ViT-B-32", "laion2b_s34b_b79k"),
+    "ViT-L-14 (datacomp, highest accuracy)": ("ViT-L-14", "datacomp_xl_s13b_b90k"),
+}
+
+CLIP_TEMPLATES: Tuple[str, ...] = (
+    "a crisp photo of {}",
+    "a close-up photograph of {}",
+    "a clear picture of {}",
+    "a photograph showing {}",
+)
 
 BACKBONE_CHOICES: Dict[str, Tuple[str, int]] = {
     "ConvNeXt-Base (IN22K→1K, 384px)": ("convnext_base.fb_in22k_ft_in1k_384", 384),
@@ -312,6 +325,7 @@ def classify_image(
     enable_gradcam: bool = True,
     colormap_name: str = "Viridis",
     cam_alpha: float = 0.45,
+    clip_model_label: str = f"{DEFAULT_OPENCLIP_MODEL}/{DEFAULT_OPENCLIP_PRETRAINED}",
 ) -> Tuple[ClassificationResult, Optional[np.ndarray], np.ndarray]:
     """Run both timm ImageNet-1K and OpenCLIP zero-shot classification with real Grad-CAM."""
     import torch
@@ -344,21 +358,30 @@ def classify_image(
     ]
     timm_ent = normalized_entropy(probs.tolist())
 
-    # 3. OpenCLIP zero-shot forward pass (handles Mango, tropical fruits, roads, crops, custom!)
+    # 3. OpenCLIP zero-shot forward pass with multi-template prompt ensembling
     clip_model, clip_preprocess, clip_tokenizer = clip_bundle
     base_labels = list(DOMAIN_LABELS.get(domain_mode, DOMAIN_LABELS["All Domains (Auto)"]))
     extra = [c.strip() for c in custom_labels if c.strip()]
     candidate_labels = list(dict.fromkeys(extra + base_labels)) if extra else base_labels
-    prompts = [f"a crisp photograph of a {lbl}" if " " not in lbl else f"a photograph of {lbl}" for lbl in candidate_labels]
 
     t2 = time.perf_counter()
     clip_img = clip_preprocess(rgb).unsqueeze(0).to(device)
-    clip_txt = clip_tokenizer(prompts).to(device)
     with torch.no_grad():
         img_feat = clip_model.encode_image(clip_img)
-        txt_feat = clip_model.encode_text(clip_txt)
         img_feat = img_feat / img_feat.norm(dim=-1, keepdim=True)
-        txt_feat = txt_feat / txt_feat.norm(dim=-1, keepdim=True)
+
+        text_embs = []
+        for lbl in candidate_labels:
+            phrase = lbl if " " in lbl else (f"an {lbl}" if lbl[0].lower() in "aeiou" else f"a {lbl}")
+            templated = [tpl.format(phrase) for tpl in CLIP_TEMPLATES]
+            tokens = clip_tokenizer(templated).to(device)
+            feats = clip_model.encode_text(tokens)
+            feats = feats / feats.norm(dim=-1, keepdim=True)
+            mean_feat = feats.mean(dim=0)
+            mean_feat = mean_feat / mean_feat.norm(dim=-1, keepdim=True)
+            text_embs.append(mean_feat)
+        txt_feat = torch.stack(text_embs, dim=0)
+
         logit_scale = clip_model.logit_scale.exp().clamp(max=100.0)
         clip_probs = (logit_scale * img_feat @ txt_feat.T).softmax(dim=-1)[0].cpu().numpy()
     clip_forward_ms = (time.perf_counter() - t2) * 1000.0
@@ -408,7 +431,7 @@ def classify_image(
     result = ClassificationResult(
         device=device_label(device),
         backbone_id=backbone_id,
-        clip_model_id=f"{DEFAULT_OPENCLIP_MODEL}/{DEFAULT_OPENCLIP_PRETRAINED}",
+        clip_model_id=clip_model_label,
         domain_mode=domain_mode,
         image_width=rgb.width,
         image_height=rgb.height,

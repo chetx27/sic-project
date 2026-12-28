@@ -15,16 +15,14 @@ import json
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-import pandas as pd
 import streamlit as st
 from PIL import Image
 
 from engine import (
     BACKBONE_CHOICES,
     COLORMAPS,
-    DEFAULT_OPENCLIP_MODEL,
-    DEFAULT_OPENCLIP_PRETRAINED,
     DOMAIN_LABELS,
+    OPENCLIP_CHOICES,
     ClassificationResult,
     classify_image,
     device_label,
@@ -61,8 +59,8 @@ def cached_timm(model_name: str, device: str):
 
 
 @st.cache_resource(show_spinner=False)
-def cached_openclip(device: str):
-    return load_openclip_bundle(DEFAULT_OPENCLIP_MODEL, DEFAULT_OPENCLIP_PRETRAINED, device)
+def cached_openclip(model_name: str, pretrained: str, device: str):
+    return load_openclip_bundle(model_name, pretrained, device)
 
 
 def render_bars(items, css_class: str) -> str:
@@ -167,7 +165,7 @@ def render_result(
         st.markdown(
             f"""
             <div class="glass-card">
-              <div class="verdict-label">OpenCLIP Zero-Shot Top-5 ({DEFAULT_OPENCLIP_MODEL})</div>
+              <div class="verdict-label">OpenCLIP Zero-Shot Top-5 ({result.clip_model_id})</div>
               {render_bars(result.clip_top5, "progress-fill-clip")}
             </div>
             <div class="glass-card">
@@ -223,6 +221,8 @@ def main() -> None:
 
     with st.sidebar:
         st.markdown("### Model & Inference")
+        clip_label = st.selectbox("OpenCLIP Zero-Shot Model", list(OPENCLIP_CHOICES.keys()), index=0)
+        clip_model_name, clip_pretrained = OPENCLIP_CHOICES[clip_label]
         backbone_label = st.selectbox("timm Backbone (Grad-CAM)", list(BACKBONE_CHOICES.keys()), index=0)
         backbone_id, input_size = BACKBONE_CHOICES[backbone_label]
 
@@ -289,46 +289,64 @@ def main() -> None:
             st.info(
                 "Upload an image, toggle the webcam, or click **Test Mango** above to run PyTorch ConvNeXt + OpenCLIP + Grad-CAM."
             )
-            return
+        else:
+            with st.spinner("Loading PyTorch models (cached after first run)…"):
+                timm_bundle = cached_timm(backbone_id, device)
+                clip_bundle = cached_openclip(clip_model_name, clip_pretrained, device)
 
-        with st.spinner("Loading PyTorch models (cached after first run)…"):
-            timm_bundle = cached_timm(backbone_id, device)
-            clip_bundle = cached_openclip(device)
-
-        for fname, img in inputs:
-            with st.spinner(f"Analyzing `{fname}`…"):
-                result, overlay, cropped_rgb = classify_image(
-                    image=img,
-                    timm_bundle=timm_bundle,
-                    clip_bundle=clip_bundle,
-                    backbone_id=backbone_id,
-                    input_size=input_size,
-                    domain_mode=domain_mode,
-                    custom_labels=custom_labels,
-                    device=device,
-                    enable_gradcam=enable_gradcam,
-                    colormap_name=colormap_name,
-                    cam_alpha=cam_alpha,
-                )
-            render_result(fname, result, overlay, cropped_rgb)
-            st.markdown("---")
+            for fname, img in inputs:
+                with st.spinner(f"Analyzing `{fname}`…"):
+                    result, overlay, cropped_rgb = classify_image(
+                        image=img,
+                        timm_bundle=timm_bundle,
+                        clip_bundle=clip_bundle,
+                        backbone_id=backbone_id,
+                        input_size=input_size,
+                        domain_mode=domain_mode,
+                        custom_labels=custom_labels,
+                        device=device,
+                        enable_gradcam=enable_gradcam,
+                        colormap_name=colormap_name,
+                        cam_alpha=cam_alpha,
+                        clip_model_label=f"{clip_model_name}/{clip_pretrained}",
+                    )
+                render_result(fname, result, overlay, cropped_rgb)
+                st.markdown("---")
 
     with tab_audit:
         st.markdown("### Measured Dataset Shortcut Audit (`10,499` images)")
         metrics = load_shortcut_metrics()
         if metrics:
-            rows = []
+            rows_html = []
             for dom, stats in metrics["domains"].items():
-                rows.append(
-                    {
-                        "Domain": dom.title(),
-                        "Chance": f"{stats['chance_accuracy']*100:.1f}%",
-                        "Metadata Only": f"{stats['metadata_only']['accuracy']*100:.1f}%",
-                        "Image Size Only": f"{stats['image_size_only']['accuracy']*100:.1f}%",
-                        "Mean RGB Only": f"{stats['mean_rgb_only']['accuracy']*100:.1f}%",
-                    }
+                rows_html.append(
+                    f"<tr>"
+                    f"<td><strong>{dom.title()}</strong></td>"
+                    f"<td class='num'>{stats['chance_accuracy']*100:.1f}%</td>"
+                    f"<td class='num'>{stats['metadata_only']['accuracy']*100:.1f}%</td>"
+                    f"<td class='num'>{stats['image_size_only']['accuracy']*100:.1f}%</td>"
+                    f"<td class='num'>{stats['mean_rgb_only']['accuracy']*100:.1f}%</td>"
+                    f"</tr>"
                 )
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            st.markdown(
+                f"""
+                <div class="glass-card" style="overflow-x:auto;">
+                  <table class="ap-table">
+                    <thead>
+                      <tr>
+                        <th>Domain</th>
+                        <th class="num">Chance</th>
+                        <th class="num">Metadata Only</th>
+                        <th class="num">Image Size Only</th>
+                        <th class="num">Mean RGB Only</th>
+                      </tr>
+                    </thead>
+                    <tbody>{"".join(rows_html)}</tbody>
+                  </table>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
             st.caption(
                 f"Manifest SHA-256: `{metrics['manifest_sha256'][:16]}…` · Seed `{metrics['seed']}`. "
                 "See `docs/DATA_CARD.md` for licence verification and known biases."

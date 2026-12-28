@@ -238,6 +238,33 @@ section[data-testid="stSidebar"] {
   background: rgba(34, 211, 238, 0.12);
 }
 
+/* Clean audit table (zero pyarrow dependency) */
+.ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  color: #E2E8F0;
+}
+.ap-table th, .ap-table td {
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ap-table th {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94A3B8;
+  font-weight: 600;
+}
+.ap-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ap-table tr:last-child td {
+  border-bottom: none;
+}
+
 /* Hide default Streamlit footer noise */
 footer { visibility: hidden; }
 #MainMenu { visibility: hidden; }
