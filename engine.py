@@ -162,6 +162,7 @@ class ClassificationResult:
     trained_is_ood: bool = False
     trained_top5: Optional[List[RankedPrediction]] = None
     trained_warning: Optional[str] = None
+    cam_stats: Optional[Dict[str, object]] = None
 
     def to_json_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -344,6 +345,34 @@ def load_openclip_bundle(
     return model, preprocess, tokenizer
 
 
+def _compute_cam_stats(grayscale_cam: np.ndarray) -> Dict[str, object]:
+    """Compute real spatial summary statistics directly from a Grad-CAM activation array."""
+    h, w = grayscale_cam.shape[:2]
+    max_idx = int(np.argmax(grayscale_cam))
+    py, px = divmod(max_idx, w)
+    px_pct = (px / max(1, w - 1)) * 100.0
+    py_pct = (py / max(1, h - 1)) * 100.0
+    vert = "Upper" if py_pct < 33.3 else ("Middle" if py_pct < 66.7 else "Lower")
+    horiz = "left" if px_pct < 33.3 else ("center" if px_pct < 66.7 else "right")
+    focus_area_pct = float((grayscale_cam >= 0.75).mean() * 100.0)
+
+    cy0, cy1 = int(h * 0.25), int(h * 0.75)
+    cx0, cx1 = int(w * 0.25), int(w * 0.75)
+    center_mask = np.zeros_like(grayscale_cam, dtype=bool)
+    center_mask[cy0:cy1, cx0:cx1] = True
+    center_mean = float(grayscale_cam[center_mask].mean())
+    border_mean = float(grayscale_cam[~center_mask].mean())
+    ratio = center_mean / max(border_mean, 1e-5)
+
+    return {
+        "peak_x_pct": round(px_pct, 1),
+        "peak_y_pct": round(py_pct, 1),
+        "peak_quadrant": f"{vert}-{horiz}",
+        "focus_area_pct": round(focus_area_pct, 1),
+        "center_vs_border_ratio": round(ratio, 2),
+    }
+
+
 def run_gradcam(
     model,
     input_tensor,
@@ -351,8 +380,8 @@ def run_gradcam(
     target_class_idx: int,
     colormap_name: str = "Viridis",
     alpha: float = 0.45,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Compute true Grad-CAM activation map and overlay on the cropped RGB image."""
+) -> Tuple[np.ndarray, np.ndarray, Dict[str, object]]:
+    """Compute true Grad-CAM activation map, real focus stats, and blended RGB overlay."""
     from pytorch_grad_cam import GradCAM
     from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 
@@ -363,12 +392,13 @@ def run_gradcam(
             targets=[ClassifierOutputTarget(int(target_class_idx))],
         )[0]
 
+    stats = _compute_cam_stats(grayscale_cam)
     gray_u8 = np.uint8(np.clip(grayscale_cam * 255.0, 0, 255))
     cmap = COLORMAPS.get(colormap_name, cv2.COLORMAP_VIRIDIS)
     heat_bgr = cv2.applyColorMap(gray_u8, cmap)
     heat_rgb = cv2.cvtColor(heat_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
     blended = np.clip((1.0 - alpha) * cropped_rgb + alpha * heat_rgb, 0.0, 1.0)
-    return (blended * 255.0).astype(np.uint8), (cropped_rgb * 255.0).astype(np.uint8)
+    return (blended * 255.0).astype(np.uint8), (cropped_rgb * 255.0).astype(np.uint8), stats
 
 
 def classify_image(
@@ -482,12 +512,13 @@ def classify_image(
     # 4. Real Grad-CAM on the top ImageNet-1K class from timm backbone
     gradcam_overlay: Optional[np.ndarray] = None
     gradcam_error: Optional[str] = None
+    cam_stats: Optional[Dict[str, object]] = None
     gradcam_ms = 0.0
     cropped_u8 = (cropped_rgb * 255.0).astype(np.uint8)
     if enable_gradcam:
         t3 = time.perf_counter()
         try:
-            gradcam_overlay, cropped_u8 = run_gradcam(
+            gradcam_overlay, cropped_u8, cam_stats = run_gradcam(
                 model=timm_model,
                 input_tensor=timm_tensor,
                 cropped_rgb=cropped_rgb,
@@ -542,5 +573,6 @@ def classify_image(
         trained_is_ood=trained_is_ood,
         trained_top5=trained_top5,
         trained_warning=trained_warning,
+        cam_stats=cam_stats,
     )
     return result, gradcam_overlay, cropped_u8
