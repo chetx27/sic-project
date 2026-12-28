@@ -112,3 +112,11 @@ Branch: `rebuild/phase-1-truth` (continues from `b22b3760`; user directed comple
 - **Files > 300 lines (tracked transparently):** `Workbench.tsx` (515), `worker.ts` (440), `LoupeView.tsx` (428).
 - **Tooling note:** `eslint` and `prettier` are not yet configured in CI (`typescript ^7.0.2` compatibility needs verification).
 - **Initial JS budget:** `286.2 KB gz` on `/` (exceeds strict `250 KB gz` target by `36.2 KB`, primarily Next.js `polyfills` + `framer-motion`).
+
+---
+
+## Repository Cleanup (User-requested)
+- Removed obsolete handoff docs, duplicate legacy wrappers, 0-byte placeholders, Streamlit demo, and superseded multi-page web routes: `README_MEMBER3.md`, `COLAB_GUIDE.md`, `setup_project.py`, `app.py`, `src/legacy/`, `notebooks/legacy_category_detection_member4.ipynb`, `src/docs/`, `models/classifiers/*.keras`, `web/src/app/{analytics,arena,history,settings,studio}/`, `web/src/components/`, and `web/src/lib/` (moved `domainFacts.ts` to `web/src/domain/domainFacts.ts` and updated its citations to `docs/DATA_CARD.md` and `64.6%` test-split baseline).
+- Retained `src/preprocessing.py` and `tests/test_preprocessing.py` because `src/prediction.py`, `src/category_detection.py`, `src/model_training.py`, and `src/evaluation.py` import preprocessing helpers directly.
+- Added `.ruff_cache/` to `.gitignore`; updated `pyproject.toml`, `.github/workflows/ci.yml`, `README.md`, and `docs/ARCHITECTURE.md`.
+- Verified after cleanup: `NO_STRAY_REFS`, `.venv/bin/ruff check src scripts tests` → `All checks passed!`, `.venv/bin/pytest -v tests/` → `39 passed in 4.05s`, `node --test tests/calibration.test.mjs` → `2 pass, 0 fail`, `next build --webpack` → `3/3` static routes (`/` and `/_not-found`), `tsc --noEmit` exit `0`.

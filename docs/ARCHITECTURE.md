@@ -23,4 +23,3 @@
 - `scripts/fetch_data.py` → upstream download instructions and SHA-256 verification.
 - `scripts/shortcut_baselines.py` → computes real metadata, image-size, and mean-RGB baselines + bootstrap 95% CIs into `web/public/metrics/shortcut_baselines.json`.
 - `src/calibration.py`, `src/explanations.py`, `src/onnx_export.py` → calibration, abstention, true CAM, occlusion, dual-output ONNX export, parity check.
-- `src/legacy/` → verbatim collaborator files preserved from PR #4 (`a9ce59b1`) and PR #5 (`73d154e6`) by B Avinash.

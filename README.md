@@ -22,7 +22,7 @@ python3.11 -m venv .venv
 .venv/bin/pip install -r requirements-dev.lock.txt
 .venv/bin/python scripts/build_manifest.py
 .venv/bin/python scripts/shortcut_baselines.py
-.venv/bin/ruff check src scripts tests app.py
+.venv/bin/ruff check src scripts tests
 .venv/bin/pytest -v tests/
 ```
 
@@ -47,8 +47,8 @@ Measured test-split shortcut baselines from [web/public/metrics/shortcut_baselin
 - [docs/MODEL_CARD.md](docs/MODEL_CARD.md) — active browser models, missing custom weights, and GPU training path.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Web Worker, Dexie IndexedDB, Zustand/Zod, privacy/CSP, and Python modules.
 - [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/progress.md](docs/progress.md) — decisions, exact check outputs, and open gates.
-- Collaborator files from PR #4 (`a9ce59b1`) and PR #5 (`73d154e6`) by **B Avinash** are preserved verbatim under [src/legacy/](src/legacy/) and `notebooks/legacy_category_detection_member4.ipynb`.
-- Member 3's preprocessing pipeline and tests live in [src/preprocessing.py](src/preprocessing.py), [tests/test_preprocessing.py](tests/test_preprocessing.py), [README_MEMBER3.md](README_MEMBER3.md), and [COLAB_GUIDE.md](COLAB_GUIDE.md).
+- Collaborator git history (PR #2–#5) remains intact in Git history; obsolete handoff docs, duplicate legacy notebooks/wrappers, 0-byte model placeholders, and superseded multi-page web routes were removed from the working tree.
+- `src/preprocessing.py` and `tests/test_preprocessing.py` are retained because `src/prediction.py`, `src/category_detection.py`, `src/model_training.py`, and `src/evaluation.py` import preprocessing helpers directly.
 
 ## Limitations
 

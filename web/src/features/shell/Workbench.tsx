@@ -15,7 +15,7 @@ import {
   migrateLegacyLocalStorage,
 } from "@/storage/db";
 import { useWorkbenchStore } from "@/store/useWorkbenchStore";
-import { getDomainDisclaimer, getDomainFact } from "@/lib/domainFacts";
+import { getDomainDisclaimer, getDomainFact } from "@/domain/domainFacts";
 import { Button, KeyHint, StateMark } from "@/ui/Primitives";
 import { LightTable } from "@/features/table/LightTable";
 import { CommandMenu } from "./CommandMenu";
