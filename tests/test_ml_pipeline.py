@@ -6,16 +6,11 @@ without requiring TensorFlow GPU or Hugging Face network downloads).
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.category_detection import CategoryDetector, decide_routing
 from src.evaluation import (
@@ -38,6 +33,8 @@ from src.prediction import (
     load_class_names,
     prepare_image_array,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_model_config_validation() -> None:
@@ -149,10 +146,11 @@ def test_format_top_k_and_prepare_image_array() -> None:
     ]
 
     img = Image.new("RGBA", (300, 200), (128, 64, 255, 180))
-    resized, batch = prepare_image_array(img)
-    assert resized.size == (224, 224)
-    assert batch.shape == (1, 224, 224, 3)
-    assert -1.0 <= float(batch.min()) <= float(batch.max()) <= 1.0
+    for mode in ("stretch", "pad"):
+        resized, batch = prepare_image_array(img, image_size=(224, 224), resize_mode=mode)
+        assert resized.size == (224, 224)
+        assert batch.shape == (1, 224, 224, 3)
+        assert -1.0 <= float(batch.min()) <= float(batch.max()) <= 1.0
 
 
 def test_empty_keras_placeholder_raises_clear_error(tmp_path: Path) -> None:

@@ -1,20 +1,24 @@
 export type CoreDomain = "animals" | "crops" | "fruits" | "roads";
 export type DomainKey = CoreDomain | string;
 
+export type PredictionState = "accepted" | "unsure" | "outside_domain" | "failed";
+export type ScoreKind = "similarity" | "probability" | "detector_score";
+
 export interface DomainConfig {
   key: DomainKey;
   label: string;
   description: string;
   prompts: string[];
   classes: string[];
-  color: string;
   isCustom?: boolean;
+  experimental?: boolean;
   sampleUrl?: string;
 }
 
 export interface PredictionItem {
   label: string;
   score: number;
+  scoreKind: ScoreKind;
 }
 
 export interface BoundingBox {
@@ -32,22 +36,24 @@ export interface DetectedObject {
 
 export interface RoutingResult {
   category: string;
-  confidence: number;
+  score: number;
+  scoreKind: ScoreKind;
   margin: number;
-  isSupported: boolean;
+  state: PredictionState;
   rejectionReason?: string;
   scores: Record<string, number>;
-  oodScore: number;
   matchedPrompt?: string;
   modelId: string;
+  backend: "webgpu" | "wasm";
   latencyMs: number;
 }
 
 export interface InferenceEngineResult {
-  engine: "hf-clip" | "hf-vit" | "hf-detr" | "colab-tfjs";
+  engine: "hf-siglip" | "hf-vit" | "hf-detr" | "colab-tfjs";
   modelId: string;
   label: string;
-  confidence: number;
+  score: number;
+  scoreKind: ScoreKind;
   topK: PredictionItem[];
   boxes?: DetectedObject[];
   latencyMs: number;
@@ -55,32 +61,12 @@ export interface InferenceEngineResult {
   note?: string;
 }
 
-export interface AgentTraceStep {
-  id: string;
-  tool: string;
-  status: "running" | "done" | "skipped" | "error";
-  detail: string;
-  durationMs?: number;
-}
-
-export interface AgentReport {
-  agentName: string;
-  domain: string;
-  severity?: "Low" | "Moderate" | "High" | "Critical" | "Healthy" | "Info";
-  summary: string;
-  findings: string[];
-  recommendations: string[];
-  structuredFields: Record<string, string>;
-  followUpSuggestions: string[];
-  generatedBy: "local-specialist" | "live-llm";
-  llmModel?: string;
-}
-
-export interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  timestamp: string;
+export interface DomainFact {
+  title: string;
+  body: string;
+  sourceLabel: string;
+  sourceUrl?: string;
+  disclaimer?: string;
 }
 
 export interface ScanRecord {
@@ -88,12 +74,12 @@ export interface ScanRecord {
   createdAt: string;
   fileName: string;
   thumbnailDataUrl: string;
+  state: PredictionState;
   routing: RoutingResult;
-  primaryResult: InferenceEngineResult;
+  primaryResult: InferenceEngineResult | null;
+  secondaryResult?: InferenceEngineResult | null;
   detections?: DetectedObject[];
-  heatmapDataUrl?: string;
-  agentReport?: AgentReport;
-  agentTrace?: AgentTraceStep[];
+  errorMessage?: string;
   userFeedback?: {
     isCorrect: boolean;
     correctedDomain?: string;
@@ -103,19 +89,12 @@ export interface ScanRecord {
   };
 }
 
-export type LLMProvider = "local" | "huggingface" | "gemini" | "openai" | "groq";
-
 export interface AppSettings {
   theme: "system" | "dark" | "light";
-  minConfidence: number;
+  minSimilarity: number;
   minMargin: number;
   preferWebGPU: boolean;
-  llmProvider: LLMProvider;
-  llmApiKey: string;
-  llmModel: string;
   autoRunDetr: boolean;
-  autoComputeHeatmap: boolean;
-  autoOpenAgent: boolean;
 }
 
 export interface CategoryMetrics {

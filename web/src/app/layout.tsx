@@ -19,7 +19,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Aperture",
   description:
-    "Interactive image classification and visual inspection across roads, crops, fruits, and animals.",
+    "Visual inspection workbench for roads, crops, fruits, and animals.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

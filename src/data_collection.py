@@ -1,7 +1,7 @@
 
-import os
 import hashlib
 from pathlib import Path
+
 from PIL import Image
 
 # Project dataset location

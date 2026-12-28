@@ -124,8 +124,12 @@ def compute_gradcam_heatmap(
     class_index: int,
 ) -> np.ndarray:
     """
-    Compute a normalized [0, 1] Grad-CAM heatmap for a TensorFlow/Keras model,
-    supporting nested transfer-learning backbones (e.g., MobileNetV2).
+    Compute a normalized [0, 1] Grad-CAM heatmap for a TensorFlow/Keras model.
+
+    For nested transfer-learning backbones (e.g. MobileNetV2), computes the
+    gradient with respect to the backbone's final 4D spatial feature tensor
+    in a single GradientTape pass so gradients correspond directly to the
+    displayed activations.
     """
     import tensorflow as tf  # type: ignore
 
@@ -134,32 +138,20 @@ def compute_gradcam_heatmap(
 
     if nested_name is not None:
         backbone = model.get_layer(nested_name)
-        target_layer = backbone.get_layer(target_layer_name)
-        feature_model = tf.keras.Model(inputs=backbone.input, outputs=target_layer.output)
-
-        # Replay head layers after the backbone inside GradientTape
         backbone_idx = next(i for i, lyr in enumerate(model.layers) if lyr.name == nested_name)
         head_layers = model.layers[backbone_idx + 1 :]
 
         with tf.GradientTape() as tape:
-            conv_outputs = feature_model(inp_tensor, training=False)
+            conv_outputs = backbone(inp_tensor, training=False)
             tape.watch(conv_outputs)
-            # Re-run backbone output through head when shapes differ
-            x = backbone(inp_tensor, training=False)
+            x = conv_outputs
             for lyr in head_layers:
                 x = lyr(x, training=False)
-            # Fallback when target layer is the final conv inside backbone
-            loss = x[:, class_index]
-        # Compute gradient wrt backbone final spatial output directly for stability
-        with tf.GradientTape() as tape2:
-            feat = backbone(inp_tensor, training=False)
-            tape2.watch(feat)
-            y = feat
-            for lyr in head_layers:
-                y = lyr(y, training=False)
-            score = y[:, class_index]
-        grads = tape2.gradient(score, feat)
-        conv_np = feat[0].numpy()
+            score = x[:, class_index]
+        grads = tape.gradient(score, conv_outputs)
+        if grads is None:
+            raise RuntimeError("GradientTape returned None for backbone output tensor.")
+        conv_np = conv_outputs[0].numpy()
         grads_np = grads[0].numpy()
     else:
         target_layer = model.get_layer(target_layer_name)
@@ -169,8 +161,10 @@ def compute_gradcam_heatmap(
         )
         with tf.GradientTape() as tape:
             conv_outputs, preds = grad_model(inp_tensor, training=False)
-            loss = preds[:, class_index]
-        grads = tape.gradient(loss, conv_outputs)
+            score = preds[:, class_index]
+        grads = tape.gradient(score, conv_outputs)
+        if grads is None:
+            raise RuntimeError(f"GradientTape returned None for layer '{target_layer_name}'.")
         conv_np = conv_outputs[0].numpy()
         grads_np = grads[0].numpy()
 
@@ -188,9 +182,9 @@ def prepare_image_array(
     image_size: Tuple[int, int] = DEFAULT_IMAGE_SIZE,
     resize_mode: str = "stretch",
 ) -> Tuple[Image.Image, np.ndarray]:
-    """Convert to RGB, resize to 224x224, and apply MobileNetV2 [-1, 1] scaling."""
+    """Convert to RGB, resize to target dimensions, and apply MobileNetV2 [-1, 1] scaling."""
     rgb = convert_to_rgb(image)
-    resized = resize_image(rgb, size=image_size, mode=resize_mode)
+    resized = resize_image(rgb, image_size=image_size, resize_mode=resize_mode)
     arr_0_255 = np.asarray(resized, dtype=np.float32)
     preprocessed = preprocess_for_mobilenetv2(arr_0_255, assume_range_0_255=True)
     return resized, np.expand_dims(preprocessed, axis=0)

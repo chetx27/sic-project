@@ -135,17 +135,22 @@ export async function runColabTfjsClassifier(
   });
 
   const ranked = loaded.classNames
-    .map((label, idx) => ({ label, score: Number((probs[idx] ?? 0).toFixed(4)) }))
+    .map((label, idx) => ({
+      label,
+      score: Number((probs[idx] ?? 0).toFixed(4)),
+      scoreKind: "probability" as const,
+    }))
     .sort((a, b) => b.score - a.score);
 
   return {
     engine: "colab-tfjs",
     modelId: `mobilenetv2-${category} (${loaded.source})`,
     label: ranked[0]?.label ?? "Unknown",
-    confidence: ranked[0]?.score ?? 0,
+    score: ranked[0]?.score ?? 0,
+    scoreKind: "probability",
     topK: ranked.slice(0, 6),
     latencyMs: Math.round(performance.now() - t0),
     device: tf.getBackend() === "webgl" ? "webgpu" : "wasm",
-    note: "Your custom Google Colab MobileNetV2 model running in-browser via TensorFlow.js.",
+    note: "Experimental TF.js loader (Keras 3 export compatibility is unverified; ONNX migration scheduled in Phase 3).",
   };
 }

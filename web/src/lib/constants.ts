@@ -1,169 +1,84 @@
 import type { AppSettings, DomainConfig } from "./types";
 
+// Core dataset domains. Prompt labels align with the 19 classes present in
+// dataset/raw/ for reproducible evaluation; zero-shot custom domains stay
+// explicitly marked experimental and unevaluated.
 export const DEFAULT_DOMAINS: DomainConfig[] = [
+  {
+    key: "roads",
+    label: "Roads",
+    description: "Asphalt surface condition: cracks, normal roads, potholes.",
+    prompts: [
+      "an asphalt road surface showing cracks, potholes, or pavement",
+      "outdoor street pavement condition",
+    ],
+    classes: ["Cracks", "Normal_Roads", "Potholes"],
+    sampleUrl: "/samples/roads_pothole.jpg",
+  },
+  {
+    key: "crops",
+    label: "Crops",
+    description: "Plant leaf health: diseased or healthy.",
+    prompts: [
+      "a close-up of a plant leaf showing spots, blight, or healthy green foliage",
+      "agricultural crop leaf condition",
+    ],
+    classes: ["Diseased", "Healthy"],
+    sampleUrl: "/samples/crops_diseased.jpg",
+  },
   {
     key: "fruits",
     label: "Fruits",
-    description: "30+ fruit & berry varieties with ripeness, nutrition, and storage notes.",
+    description: "Common orchard fruits (4 dataset classes).",
     prompts: [
-      "a photo of fresh fruit or berries such as strawberry, apple, banana, mango, orange, grape, watermelon, pineapple, or blueberry",
-      "close-up of ripe edible fruit, citrus, tropical fruit, or berries",
+      "fresh fruit or berries on a plain or natural surface",
+      "ripe edible fruit close-up",
     ],
-    classes: [
-      "Strawberry",
-      "Raspberry",
-      "Blueberry",
-      "Blackberry",
-      "Cherry",
-      "Apple",
-      "Banana",
-      "Mango",
-      "Orange",
-      "Mandarin",
-      "Lemon",
-      "Lime",
-      "Grapefruit",
-      "Watermelon",
-      "Cantaloupe",
-      "Pineapple",
-      "Grape",
-      "Peach",
-      "Plum",
-      "Pear",
-      "Pomegranate",
-      "Kiwi",
-      "Papaya",
-      "Guava",
-      "Coconut",
-      "Avocado",
-      "Dragon Fruit",
-      "Lychee",
-      "Fig",
-      "Apricot",
-    ],
-    color: "#71717a",
+    classes: ["Apple", "Banana", "Mango", "Orange"],
     sampleUrl: "/samples/fruits_apple.jpg",
   },
   {
     key: "animals",
     label: "Animals",
-    description: "36+ species across wildlife, birds, insects, marine life, and pets.",
+    description: "Ten species from the dataset.",
     prompts: [
-      "a photo of an animal, pet, mammal, bird, reptile, amphibian, marine creature, or insect",
-      "wildlife photography of a dog, cat, lion, elephant, horse, butterfly, spider, eagle, or fish",
+      "an animal, mammal, bird, butterfly, or spider",
+      "wildlife or domestic animal photograph",
     ],
     classes: [
-      "Dog",
-      "Cat",
-      "Horse",
-      "Cow",
-      "Sheep",
-      "Goat",
-      "Pig",
-      "Chicken",
-      "Duck",
-      "Rabbit",
-      "Squirrel",
-      "Deer",
-      "Fox",
-      "Wolf",
-      "Bear",
-      "Lion",
-      "Tiger",
-      "Leopard",
-      "Elephant",
-      "Giraffe",
-      "Zebra",
-      "Monkey",
-      "Panda",
-      "Kangaroo",
       "Butterfly",
+      "Cat",
+      "Chicken",
+      "Cow",
+      "Dog",
+      "Elephant",
+      "Horse",
+      "Sheep",
       "Spider",
-      "Bee",
-      "Ladybug",
-      "Dragonfly",
-      "Eagle",
-      "Owl",
-      "Penguin",
-      "Flamingo",
-      "Frog",
-      "Snake",
-      "Turtle",
-      "Dolphin",
-      "Shark",
+      "Squirrel",
     ],
-    color: "#52525b",
     sampleUrl: "/samples/animals_dog.jpg",
   },
-  {
-    key: "crops",
-    label: "Crops & Plants",
-    description: "Foliar health screening across healthy leaves and 12+ disease symptoms.",
-    prompts: [
-      "a close-up photo of a plant leaf showing agricultural crop health, blight, spots, or mildew",
-      "botanical foliage, vegetable leaf, tree leaf, or garden plant condition",
-    ],
-    classes: [
-      "Healthy Leaf",
-      "Early Blight",
-      "Late Blight",
-      "Powdery Mildew",
-      "Leaf Rust",
-      "Bacterial Spot",
-      "Mosaic Virus",
-      "Leaf Curl",
-      "Chlorosis (Yellowing)",
-      "Insect Damage",
-      "Drought Stress",
-      "Mold or Rot",
-      "Septoria Leaf Spot",
-    ],
-    color: "#3f3f46",
-    sampleUrl: "/samples/crops_diseased.jpg",
-  },
-  {
-    key: "roads",
-    label: "Roads",
-    description: "Pavement inspection for potholes, cracks, flooding, and obstructions.",
-    prompts: [
-      "a photo of an asphalt road surface, street pavement, highway, pothole, or road crack",
-      "outdoor street infrastructure showing road damage, markings, or clear asphalt",
-    ],
-    classes: [
-      "Potholes",
-      "Cracks",
-      "Alligator Cracking",
-      "Normal_Roads",
-      "Edge Damage",
-      "Flooded Road",
-      "Construction Zone",
-      "Road Debris",
-      "Faded Lane Markings",
-    ],
-    color: "#27272a",
-    sampleUrl: "/samples/roads_pothole.jpg",
-  },
 ];
 
-// Broad real-world categories so ANY everyday image is routed cleanly & answered accurately
-export const OPEN_WORLD_PROMPTS: Array<{ key: string; label: string; prompt: string }> = [
-  { key: "food", label: "Food & Drink", prompt: "a photo of a cooked meal, dish, dessert, vegetable, snack, or beverage" },
-  { key: "vehicles", label: "Vehicles", prompt: "a photo of a car, truck, motorcycle, bicycle, train, boat, or airplane" },
-  { key: "electronics", label: "Electronics", prompt: "a photo of a laptop, smartphone, camera, keyboard, gadget, or appliance" },
-  { key: "architecture", label: "Architecture", prompt: "a photo of a building, house, bridge, interior room, or city streetscape" },
-  { key: "nature", label: "Nature & Flowers", prompt: "a photo of a landscape, mountain, ocean, forest, sunset, sky, or flower" },
-  { key: "objects", label: "Everyday Objects", prompt: "a photo of household items, furniture, clothing, books, tools, or accessories" },
-  { key: "people", label: "People", prompt: "a portrait or photo focused on one or more human people" },
-  { key: "documents", label: "Documents & Screens", prompt: "a screenshot of software, webpage, UI, chart, code, or text document" },
+// Distractor prompts used to detect inputs outside the four core domains.
+export const OUTSIDE_DOMAIN_PROMPTS: string[] = [
+  "a screenshot of software, webpage, UI, chart, or text document",
+  "a human portrait or selfie",
+  "a vehicle interior, laptop, phone, or electronic gadget",
+  "indoor room furniture, buildings, or architecture",
+  "a cooked meal, dish, or beverage",
 ];
 
-export const OOD_DISTRACTOR_PROMPTS: string[] = OPEN_WORLD_PROMPTS.map((o) => o.prompt);
-
-export const REAL_DATASET_STATS = {
-  totalRawImages: 10500,
+// Measured directly from dataset/raw/ during Phase 0 audit.
+// Note: dataset/raw/ contains 10,499 image files (+16 .gitkeep files);
+// fruits/Apple has 499 images, not 500.
+export const MEASURED_DATASET_STATS = {
+  totalRawImages: 10499,
   totalClasses: 19,
   totalDomains: 4,
-  preprocessing: {
+  nonImageFilesIgnored: 16,
+  preprocessingReference: {
     scanned: 10499,
     kept: 10242,
     nearDuplicatesRemoved: 257,
@@ -172,8 +87,11 @@ export const REAL_DATASET_STATS = {
     trainSplit: 7169,
     valSplit: 1533,
     testSplit: 1540,
-    dhashThreshold: 2,
-    rgbMadThreshold: 2.0,
+  },
+  knownShortcuts: {
+    roadsCountryMajorityAcc: 0.6387,
+    cropsSpeciesMajorityAcc: 0.72,
+    fruits100x100Share: 0.7519,
   },
   distribution: [
     { domain: "animals", className: "Butterfly", count: 500 },
@@ -186,7 +104,7 @@ export const REAL_DATASET_STATS = {
     { domain: "animals", className: "Sheep", count: 500 },
     { domain: "animals", className: "Spider", count: 500 },
     { domain: "animals", className: "Squirrel", count: 500 },
-    { domain: "fruits", className: "Apple", count: 500 },
+    { domain: "fruits", className: "Apple", count: 499 },
     { domain: "fruits", className: "Banana", count: 500 },
     { domain: "fruits", className: "Mango", count: 500 },
     { domain: "fruits", className: "Orange", count: 500 },
@@ -199,49 +117,15 @@ export const REAL_DATASET_STATS = {
 };
 
 export const HF_MODEL_REGISTRY = {
-  clipRouter: "Xenova/siglip-base-patch16-224",
-  clipFallback: "Xenova/clip-vit-base-patch32",
+  siglipRouter: "Xenova/siglip-base-patch16-224",
   vitClassifier: "Xenova/vit-base-patch16-224",
   detrDetector: "Xenova/detr-resnet-50",
 } as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "dark",
-  minConfidence: 0.2,
-  minMargin: 0.04,
+  minSimilarity: 0.2,
+  minMargin: 0.05,
   preferWebGPU: true,
-  llmProvider: "local",
-  llmApiKey: "",
-  llmModel: "",
   autoRunDetr: true,
-  autoComputeHeatmap: true,
-  autoOpenAgent: true,
 };
-
-export const LLM_PROVIDER_DEFAULTS = {
-  local: {
-    label: "Built-in (Offline)",
-    defaultModel: "aperture-local-v2",
-    hint: "Instant domain notes with no API key.",
-  },
-  huggingface: {
-    label: "Hugging Face",
-    defaultModel: "Qwen/Qwen2.5-7B-Instruct",
-    hint: "Uses your Hugging Face token via router.huggingface.co.",
-  },
-  gemini: {
-    label: "Gemini",
-    defaultModel: "gemini-2.5-flash",
-    hint: "Uses your Gemini API key (multimodal vision supported when image is attached).",
-  },
-  openai: {
-    label: "OpenAI",
-    defaultModel: "gpt-4o-mini",
-    hint: "Uses your OpenAI API key.",
-  },
-  groq: {
-    label: "Groq",
-    defaultModel: "llama-3.3-70b-versatile",
-    hint: "Uses your Groq API key.",
-  },
-} as const;

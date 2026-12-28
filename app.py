@@ -4,9 +4,7 @@ Optional Streamlit fallback app for academic submission / local Keras demos.
 Run with:
     streamlit run app.py
 
-For the full high-end web app with in-browser Hugging Face models, Grad-CAM
-inspector, Model Arena, and streaming AI Agents (no separate backend required),
-run the Next.js app in `web/`.
+For the browser workspace, see `web/`.
 """
 
 from __future__ import annotations

@@ -307,6 +307,7 @@ def evaluate_category_model(
 ) -> Dict[str, object]:
     """Run real held-out test evaluation for a trained `.keras` classifier."""
     import tensorflow as tf  # type: ignore
+
     from src.preprocessing import build_tf_datasets
 
     m_path = Path(model_path)

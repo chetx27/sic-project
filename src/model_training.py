@@ -188,7 +188,6 @@ def export_model_to_onnx(
         raise FileNotFoundError(f"Trained Keras model not found or empty: '{model_path}'")
 
     import tensorflow as tf  # type: ignore
-    from src.preprocessing import build_tf_datasets
     import tf2onnx  # type: ignore
 
     model = tf.keras.models.load_model(model_path)
@@ -234,6 +233,7 @@ def train_category_model(
 ) -> Dict[str, object]:
     """Train a two-stage specialized classifier for a single category."""
     import tensorflow as tf  # type: ignore
+
     from src.preprocessing import build_tf_datasets
 
     cfg = config or TrainingConfig()

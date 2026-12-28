@@ -8,7 +8,7 @@ const KEYS = {
   metrics: "aperture_imported_metrics_v1",
 } as const;
 
-const MAX_HISTORY_ITEMS = 60;
+const MAX_HISTORY_ITEMS = 40;
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
@@ -16,13 +16,28 @@ function isBrowser(): boolean {
 
 export function loadSettings(): AppSettings {
   if (!isBrowser()) return DEFAULT_SETTINGS;
-  try {
-    const raw = window.localStorage.getItem(KEYS.settings);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  const raw = window.localStorage.getItem(KEYS.settings);
+  if (!raw) return DEFAULT_SETTINGS;
+  const parsed = JSON.parse(raw) as Partial<AppSettings>;
+  return {
+    theme: parsed.theme ?? DEFAULT_SETTINGS.theme,
+    minSimilarity:
+      typeof parsed.minSimilarity === "number"
+        ? parsed.minSimilarity
+        : DEFAULT_SETTINGS.minSimilarity,
+    minMargin:
+      typeof parsed.minMargin === "number"
+        ? parsed.minMargin
+        : DEFAULT_SETTINGS.minMargin,
+    preferWebGPU:
+      typeof parsed.preferWebGPU === "boolean"
+        ? parsed.preferWebGPU
+        : DEFAULT_SETTINGS.preferWebGPU,
+    autoRunDetr:
+      typeof parsed.autoRunDetr === "boolean"
+        ? parsed.autoRunDetr
+        : DEFAULT_SETTINGS.autoRunDetr,
+  };
 }
 
 export function saveSettings(settings: AppSettings): void {
@@ -43,19 +58,20 @@ export function applyTheme(theme: AppSettings["theme"]): void {
 
 export function loadDomains(): DomainConfig[] {
   if (!isBrowser()) return DEFAULT_DOMAINS;
-  try {
-    const raw = window.localStorage.getItem(KEYS.domains);
-    if (!raw) return DEFAULT_DOMAINS;
-    const custom = JSON.parse(raw) as DomainConfig[];
-    return [...DEFAULT_DOMAINS, ...custom.filter((d) => d.isCustom)];
-  } catch {
-    return DEFAULT_DOMAINS;
-  }
+  const raw = window.localStorage.getItem(KEYS.domains);
+  if (!raw) return DEFAULT_DOMAINS;
+  const custom = JSON.parse(raw) as DomainConfig[];
+  return [
+    ...DEFAULT_DOMAINS,
+    ...custom
+      .filter((d) => d.isCustom)
+      .map((d) => ({ ...d, experimental: true })),
+  ];
 }
 
 export function saveCustomDomain(domain: DomainConfig): DomainConfig[] {
   const existing = loadDomains().filter((d) => d.isCustom && d.key !== domain.key);
-  const next = [...existing, { ...domain, isCustom: true }];
+  const next = [...existing, { ...domain, isCustom: true, experimental: true }];
   if (isBrowser()) {
     window.localStorage.setItem(KEYS.domains, JSON.stringify(next));
   }
@@ -72,28 +88,17 @@ export function removeCustomDomain(key: string): DomainConfig[] {
 
 export function loadHistory(): ScanRecord[] {
   if (!isBrowser()) return [];
-  try {
-    const raw = window.localStorage.getItem(KEYS.history);
-    if (!raw) return [];
-    return JSON.parse(raw) as ScanRecord[];
-  } catch {
-    return [];
-  }
+  const raw = window.localStorage.getItem(KEYS.history);
+  if (!raw) return [];
+  return JSON.parse(raw) as ScanRecord[];
 }
 
 export function saveScanRecord(record: ScanRecord): ScanRecord[] {
   const current = loadHistory().filter((r) => r.id !== record.id);
   const next = [record, ...current].slice(0, MAX_HISTORY_ITEMS);
   if (isBrowser()) {
-    try {
-      window.localStorage.setItem(KEYS.history, JSON.stringify(next));
-    } catch {
-      // If quota is tight, strip heavy heatmaps on older records
-      const compact = next.map((item, idx) =>
-        idx > 5 ? { ...item, heatmapDataUrl: undefined } : item
-      );
-      window.localStorage.setItem(KEYS.history, JSON.stringify(compact.slice(0, 25)));
-    }
+    // Let quota errors propagate instead of silently dropping records/fields.
+    window.localStorage.setItem(KEYS.history, JSON.stringify(next));
   }
   return next;
 }
@@ -126,13 +131,9 @@ export function clearHistory(): void {
 
 export function loadImportedMetrics(): WebMetricsBundle | null {
   if (!isBrowser()) return null;
-  try {
-    const raw = window.localStorage.getItem(KEYS.metrics);
-    if (!raw) return null;
-    return JSON.parse(raw) as WebMetricsBundle;
-  } catch {
-    return null;
-  }
+  const raw = window.localStorage.getItem(KEYS.metrics);
+  if (!raw) return null;
+  return JSON.parse(raw) as WebMetricsBundle;
 }
 
 export function saveImportedMetrics(bundle: WebMetricsBundle): void {
@@ -151,7 +152,7 @@ export function exportJsonDownload(filename: string, data: unknown): void {
   URL.revokeObjectURL(url);
 }
 
-export function exportTextDownload(filename: string, content: string, mime = "text/markdown"): void {
+export function exportTextDownload(filename: string, content: string, mime = "text/plain"): void {
   if (!isBrowser()) return;
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -167,9 +168,11 @@ export function createFeedbackCsv(records: ScanRecord[]): string {
     "id",
     "created_at",
     "file_name",
+    "state",
     "routed_domain",
     "predicted_label",
-    "confidence",
+    "score",
+    "score_kind",
     "is_correct",
     "corrected_domain",
     "corrected_label",
@@ -183,9 +186,11 @@ export function createFeedbackCsv(records: ScanRecord[]): string {
         r.id,
         r.createdAt,
         r.fileName,
+        r.state,
         r.routing.category,
-        r.primaryResult.label,
-        r.primaryResult.confidence.toFixed(4),
+        r.primaryResult?.label ?? "",
+        r.primaryResult ? r.primaryResult.score.toFixed(4) : "",
+        r.primaryResult?.scoreKind ?? "",
         r.userFeedback?.isCorrect,
         r.userFeedback?.correctedDomain ?? "",
         r.userFeedback?.correctedLabel ?? "",

@@ -10,15 +10,10 @@ from __future__ import annotations
 import csv
 import json
 import random
-import sys
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.preprocessing import (
     PreprocessingConfig,
@@ -31,6 +26,8 @@ from src.preprocessing import (
     run_preprocessing_pipeline,
     verify_no_data_leakage,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _make_distinct_image(seed: int, size: tuple[int, int] = (120, 90), mode: str = "RGB") -> Image.Image:
