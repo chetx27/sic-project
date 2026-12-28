@@ -1,6 +1,5 @@
-
+# Core ML & Training (local venv or Google Colab)
 tensorflow
-streamlit
 numpy
 pandas
 Pillow
@@ -11,3 +10,16 @@ seaborn
 jupyter
 ipykernel
 tqdm
+pytest
+
+# Streamlit fallback demo (optional)
+streamlit
+
+# Hugging Face Zero-Shot Routing & Model Hub
+transformers
+torch
+huggingface_hub
+
+# Optional Colab browser/ONNX export
+# tensorflowjs
+# tf2onnx

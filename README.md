@@ -1,135 +1,63 @@
 <div align="center">
 
-# Multi-Category Image Classification System
+# Aperture
 
-**One platform. Multiple domains. Specialized models.**
-
-Detect an image’s domain, route it to a dedicated classifier, and return a prediction with its confidence.
-
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-FF6F00?logo=tensorflow&logoColor=white)
-![MobileNetV2](https://img.shields.io/badge/Backbone-MobileNetV2-43A047)
-![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
-![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
-
-[Overview](#overview) · [Architecture](#architecture) · [Getting Started](#getting-started) · [Roadmap](#roadmap)
+**Multi-domain image classification and visual inspection — local browser app + Colab training pipeline.**
 
 </div>
 
-> [!NOTE]
-> This project is in early development. The structure and dependencies are in place; the models, pipeline and app are not yet implemented.
-
 ---
 
-## Overview
+## What's Inside
 
-Image classifiers are usually built for one task: a pothole detector cannot diagnose a crop disease. This project unifies several specialized classifiers behind one interface, so each can be trained, evaluated and improved independently.
+### 1. High-End Zero-Backend Web App (`web/` — Next.js + TypeScript + Tailwind)
 
-| Domain | Objective | Initial classes |
-|---|---|---|
-| **Roads** | Surface condition | Normal, pothole, crack |
-| **Crops** | Plant health | Healthy, diseased (categories depend on dataset) |
-| **Fruits** | Variety recognition | Apple, banana, mango, orange |
-| **Animals** | Animal category | Depends on dataset |
+Runs directly in your browser using **Hugging Face Transformers.js (`@huggingface/transformers`)** with automatic **WebGPU → WASM** fallback and **TensorFlow.js (`@tensorflow/tfjs`)** for custom Colab models:
 
-## Architecture
+- **Overview (`/`)** — Live browser compute probe, HF/TF.js/Agent status strip, and 4 real project sample launchers (`animals`, `crops`, `fruits`, `roads`).
+- **AI Vision Studio (`/studio`)** — Drag & drop, multi-image **batch mode**, **live camera capture**, URL input, custom **zero-shot domain registry** (add new domains without retraining), interactive **Original ↔ Saliency Heatmap** slider, **DETR bounding boxes**, CLIP routing & OOD guardrail chart, Top-K probabilities, human-in-the-loop feedback, and **AI Specialist Agent Copilot** (live tool execution trace, structured diagnostics, Markdown/PDF export, follow-up Q&A).
+- **Model Arena (`/arena`)** — Pit Hugging Face **CLIP**, **ViT-base (ImageNet-1K)**, **DETR-resnet-50**, and your custom **Colab MobileNetV2 (TF.js)** head-to-head on latency and confidence.
+- **Analytics (`/analytics`)** — Displays real dataset statistics from `src/docs/dataset_summary.md` & `README_MEMBER3.md` plus a drag-and-drop importer for Colab's `web_metrics_bundle.json` (confusion matrix, training curves, per-class F1, ECE calibration).
+- **History & Feedback (`/history`)** — Local scan archive, domain/search filters, and CSV export of human-corrected labels for Colab retraining.
+- **Settings & Colab Bridge (`/settings`)** — Routing thresholds, WebGPU toggle, optional live LLM API keys (**Hugging Face Router**, **Gemini**, **OpenAI**, **Groq** via built-in Next.js `/api/agent` route handler — or offline local specialist agents by default), and direct TF.js model upload (`model.json` + `.bin` + `labels.json`).
 
-```mermaid
-flowchart LR
-    A[Image upload] --> B[Validation] --> C[Preprocessing] --> D{Category detection}
-    D -->|Roads| E[Road model]
-    D -->|Crops| F[Crop model]
-    D -->|Fruits| G[Fruit model]
-    D -->|Animals| H[Animal model]
-    D -->|Unsupported| X[Reject]
-    E & F & G & H --> I[Prediction and confidence]
-```
-
-## Methodology
-
-**Backbone.** MobileNetV2 is lightweight enough to train and serve several independent models. It uses depthwise separable convolutions, inverted residuals and linear bottlenecks.
-
-**Training, per domain:**
-
-1. Load the pretrained feature extractor with its layers frozen.
-2. Train a custom classification head.
-3. Selectively unfreeze and fine-tune.
-4. Validate, evaluate on held-out data and export the model.
-
-**Data.** Images are verified, checked for integrity and duplicates, analyzed for class balance, then resized and normalized. The split is **70% training, 15% validation, 15% test**, with augmentation applied to training data only.
-
-## Evaluation
-
-Each classifier will be assessed on accuracy, precision, recall, F1-score and a confusion matrix, alongside training curves and confidence analysis.
-
-Results will be published only after real training and testing.
-
-## Tech Stack
-
-| Layer | Tools |
-|---|---|
-| Deep learning | TensorFlow, Keras, MobileNetV2 |
-| Image processing | OpenCV, Pillow |
-| Data and evaluation | NumPy, Pandas, scikit-learn |
-| Visualization | Matplotlib, Seaborn |
-| Application | Streamlit |
-| Experimentation | Jupyter |
-
-## Getting Started
-
-**Prerequisites:** Python 3.10+ and Git.
-
+Run locally:
 ```bash
-git clone https://github.com/chetx27/sic-project.git
-cd sic-project
-
-python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
-
-pip install -r requirements.txt
+cd web
+npm run dev
 ```
+Open `http://localhost:3000`.
 
-The Streamlit app (`app.py`) is still a placeholder, so there is nothing to run yet.
+### 2. Complete Python ML Pipeline (`src/`)
 
-## Project Structure
+- [src/preprocessing.py](src/preprocessing.py) — Validation, SHA-256 + dHash/RGB-MAD deduplication, 70/15/15 stratified splits, leakage checks, and MobileNetV2 `tf.data` pipeline.
+- [src/model_development.py](src/model_development.py) — Two-stage transfer learning factory (MobileNetV2 default + MobileNetV3Large, EfficientNetB0, DenseNet121, ResNet50), balanced class weights, and Grad-CAM target-layer discovery.
+- [src/model_training.py](src/model_training.py) — Stage-1 frozen warm-up + Stage-2 fine-tuning orchestrator, merged training histories, plus **TensorFlow.js**, **ONNX**, and **Hugging Face Hub** export helpers.
+- [src/evaluation.py](src/evaluation.py) — Held-out test metrics, confusion matrix, ECE calibration, temperature scaling, plots, and `web_metrics_bundle.json` exporter.
+- [src/category_detection.py](src/category_detection.py) — Hugging Face zero-shot router (**SigLIP** / **CLIP**) with OOD distractor prompts, confidence/margin gates, and dynamic domain registration.
+- [src/prediction.py](src/prediction.py) — Unified inference pipeline + real TensorFlow GradientTape **Grad-CAM** overlays.
+- [app.py](app.py) — Optional lightweight Streamlit fallback demo wrapping `src/prediction.py`.
 
-```text
-sic-project/
-├── app.py                # Streamlit entry point (planned)
-├── setup_project.py      # Creates the project scaffold
-├── requirements.txt
-├── dataset/              # raw/ and processed/ images
-├── models/classifiers/   # One .keras file per domain (placeholders)
-├── notebooks/            # Analysis, training and evaluation
-└── src/                  # Data, training, detection and prediction modules
-```
+### 3. Google Colab Training & Evaluation Notebooks (`notebooks/`)
 
-## Roadmap
+- `notebooks/model_training.ipynb` — End-to-end T4 GPU training for all 4 domains + held-out evaluation + **float16 TF.js export zip** ready for `web/public/models/` (or upload in `/settings`).
+- `notebooks/model_evaluation.ipynb` — Confusion matrices, calibration curves, training plots, and Grad-CAM checks.
+- `notebooks/category_detection.ipynb` — Zero-shot SigLIP/CLIP routing tests & unified pipeline demo.
 
-- [x] Architecture and project initialization
-- [x] Dependency configuration and setup script
-- [ ] Dataset collection
-- [ ] Preprocessing pipeline
-- [ ] Specialized model training and fine-tuning
-- [ ] Category detection
-- [ ] Model evaluation
-- [ ] Unified inference pipeline
-- [ ] Streamlit application
-- [ ] Testing and deployment
+## Connecting Your Colab-Trained Models to the Website
 
-**Future work:** Grad-CAM explainability, confidence calibration, comparison with EfficientNet, MobileNetV3, ResNet and DenseNet, model quantization, cloud deployment and new domains.
+1. Run `notebooks/model_training.ipynb` in Google Colab (`Runtime → T4 GPU`).
+2. Download `/content/sic_web_export.zip` and extract:
+   - `models/*` → `web/public/models/` (or upload per-category files directly on `/settings`)
+   - `metrics/web_metrics_bundle.json` → `web/public/metrics/` (or import on `/analytics`)
+3. Refresh `http://localhost:3000` — the Studio automatically switches from zero-shot CLIP to your custom Colab MobileNetV2 weights!
 
-## References
+## Dataset Summary (Raw)
 
-- [MobileNetV2: Inverted Residuals and Linear Bottlenecks](https://arxiv.org/abs/1801.04381)
-- [TensorFlow MobileNetV2 documentation](https://www.tensorflow.org/api_docs/python/tf/keras/applications/MobileNetV2)
-- [Streamlit documentation](https://docs.streamlit.io/)
-- [scikit-learn documentation](https://scikit-learn.org/)
-
----
-
-<div align="center">
-
-Developed as an academic AI and Machine Learning project.
-
-</div>
+| Domain | Classes | Raw Images |
+|---|---|---:|
+| **Animals** | Butterfly, Cat, Chicken, Cow, Dog, Elephant, Horse, Sheep, Spider, Squirrel | 5,000 |
+| **Fruits** | Apple, Banana, Mango, Orange | 2,000 |
+| **Crops** | Healthy (960), Diseased (1,040) | 2,000 |
+| **Roads** | Cracks, Normal_Roads, Potholes | 1,500 |
+| **Total** | **19 classes** | **10,500** |
