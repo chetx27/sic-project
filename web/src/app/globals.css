@@ -36,14 +36,43 @@ body {
   background-color: var(--surround);
   color: var(--paper);
   font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 0.875rem;
+  line-height: 1.5;
   accent-color: var(--paper);
   -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+
+.display-heading {
+  text-wrap: balance;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+}
+
+.editorial-prose {
+  text-wrap: pretty;
+  max-width: 62ch;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Scroll progress hairline — compositor scaleX only, opt-in for motion preference */
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-rule {
+    transform-origin: left center;
+    animation: rule-grow linear both;
+    animation-timeline: scroll(root);
+  }
+  @keyframes rule-grow {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
 }
 
 dialog:modal {
@@ -103,8 +132,8 @@ input[type="range"].lt-range::-moz-range-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  html,
+  body {
+    scroll-behavior: auto;
   }
 }

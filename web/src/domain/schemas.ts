@@ -53,6 +53,8 @@ export const ShortcutBaselinesSchema = z.object({
   ),
 });
 
+export type ShortcutBaselines = z.infer<typeof ShortcutBaselinesSchema>;
+
 export const EvaluationBundleSchema = z.object({
   schema_version: z.string(),
   generated_at: z.string(),

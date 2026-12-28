@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CORE_DOMAINS, MODEL_SPECS } from "@/inference/registry";
 import { inferenceClient, srcToBitmap } from "@/inference/client";
 import { classifyWithThreshold } from "@/domain/calibration";
+import { getDomainDisclaimer, getDomainFact } from "@/domain/domainFacts";
+import type { PixelStats } from "@/domain/pixelStats";
 import { ShortcutBaselinesSchema } from "@/domain/schemas";
 import type { GroupByMode, PrintRecord, WorkbenchMode } from "@/domain/types";
 import {
@@ -15,8 +17,10 @@ import {
   migrateLegacyLocalStorage,
 } from "@/storage/db";
 import { useWorkbenchStore } from "@/store/useWorkbenchStore";
-import { getDomainDisclaimer, getDomainFact } from "@/domain/domainFacts";
 import { Button, KeyHint, StateMark } from "@/ui/Primitives";
+import { HeroClassifier } from "@/features/showcase/HeroClassifier";
+import { EvidenceGuidePanel } from "@/features/showcase/EvidenceGuidePanel";
+import { ProjectMonograph } from "@/features/showcase/ProjectMonograph";
 import { LightTable } from "@/features/table/LightTable";
 import { CommandMenu } from "./CommandMenu";
 
@@ -60,6 +64,7 @@ export function Workbench() {
   const prints = useWorkbenchStore((s) => s.prints);
   const objectUrls = useWorkbenchStore((s) => s.objectUrls);
   const selectedIds = useWorkbenchStore((s) => s.selectedIds);
+  const setSelectedIds = useWorkbenchStore((s) => s.setSelectedIds);
   const loupePrintId = useWorkbenchStore((s) => s.loupePrintId);
   const setLoupePrintId = useWorkbenchStore((s) => s.setLoupePrintId);
   const groupBy = useWorkbenchStore((s) => s.groupBy);
@@ -74,6 +79,7 @@ export function Workbench() {
   const setThresholdOverride = useWorkbenchStore((s) => s.setThresholdOverride);
   const settings = useWorkbenchStore((s) => s.settings);
   const updateSettings = useWorkbenchStore((s) => s.updateSettings);
+  const shortcutBaselines = useWorkbenchStore((s) => s.shortcutBaselines);
   const hydrateInitial = useWorkbenchStore((s) => s.hydrateInitial);
   const addPrint = useWorkbenchStore((s) => s.addPrint);
   const updatePrint = useWorkbenchStore((s) => s.updatePrint);
@@ -83,6 +89,7 @@ export function Workbench() {
 
   const [jobProgress, setJobProgress] = useState<{ jobId: string; text: string; percent?: number } | null>(null);
   const [hydrationNote, setHydrationNote] = useState<string | null>(null);
+  const [pixelStats, setPixelStats] = useState<PixelStats | null>(null);
 
   // Hydrate Dexie IndexedDB + one-time localStorage migration + real shortcut baselines
   useEffect(() => {
@@ -117,6 +124,9 @@ export function Workbench() {
           evaluationBundle: evalBundle,
           shortcutBaselines: parsedBaselines,
         });
+        if (initialRows.length > 0) {
+          setSelectedIds([initialRows[0].record.id]);
+        }
         if (typeof document !== "undefined") {
           if (savedSettings.theme === "system") document.documentElement.removeAttribute("data-theme");
           else document.documentElement.setAttribute("data-theme", savedSettings.theme);
@@ -128,26 +138,7 @@ export function Workbench() {
     return () => {
       alive = false;
     };
-  }, [hydrateInitial]);
-
-  // Global keyboard shortcuts (1-4 modes, Cmd/Ctrl+K, ?)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCommandOpen(true);
-        return;
-      }
-      if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "TEXTAREA") return;
-      if (e.key === "?") setShortcutsOpen(true);
-      if (e.key === "1") setMode("inspect");
-      if (e.key === "2") setMode("lineup");
-      if (e.key === "3") setMode("eval");
-      if (e.key === "4") setMode("review");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [setCommandOpen, setShortcutsOpen, setMode]);
+  }, [hydrateInitial, setSelectedIds]);
 
   const runPrint = useCallback(
     async (record: PrintRecord) => {
@@ -175,9 +166,7 @@ export function Workbench() {
           },
           (msg) => {
             if (msg.type === "progress") {
-              const label = msg.file
-                ? `Downloading ${msg.file}`
-                : msg.stage;
+              const label = msg.file ? `Downloading ${msg.file}` : msg.stage;
               setJobProgress({ jobId, text: label, percent: msg.percent });
             } else if (msg.type === "analyze_result") {
               updatePrint(record.id, {
@@ -210,12 +199,14 @@ export function Workbench() {
   );
 
   const ingestFiles = useCallback(
-    async (files: FileList | null) => {
-      if (!files || files.length === 0) return;
-      for (const f of Array.from(files)) {
+    async (files: FileList | File[] | null) => {
+      if (!files) return;
+      const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+      if (list.length === 0) return;
+      for (const f of list) {
         const rec: PrintRecord = {
           id: `print-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          fileName: f.name,
+          fileName: f.name || "pasted-image.png",
           createdAt: new Date().toISOString(),
           width: 0,
           height: 0,
@@ -227,12 +218,45 @@ export function Workbench() {
           annotations: [],
         };
         addPrint(rec, f);
-        // Sequential run keeps worker memory bounded.
+        setSelectedIds([rec.id]);
+        document.getElementById("inspect")?.scrollIntoView({ behavior: "smooth" });
         await runPrint(rec);
       }
     },
-    [addPrint, runPrint]
+    [addPrint, runPrint, setSelectedIds]
   );
+
+  // Global keyboard shortcuts & clipboard image paste
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen(true);
+        return;
+      }
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "?") setShortcutsOpen(true);
+      if (e.key === "1") setMode("inspect");
+      if (e.key === "2") setMode("lineup");
+      if (e.key === "3") setMode("eval");
+      if (e.key === "4") setMode("review");
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const items = Array.from(e.clipboardData?.items ?? []);
+      const imgs = items
+        .filter((item) => item.type.startsWith("image/"))
+        .map((item) => item.getAsFile())
+        .filter((f): f is File => Boolean(f));
+      if (imgs.length > 0) ingestFiles(imgs);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("paste", onPaste);
+    };
+  }, [ingestFiles, setCommandOpen, setShortcutsOpen, setMode]);
 
   const filteredPrints = useMemo(() => {
     return prints.filter((p) => {
@@ -247,7 +271,8 @@ export function Workbench() {
     });
   }, [prints, filterState, filterDomain, filterLabel, thresholdOverride]);
 
-  const activePrint = prints.find((p) => p.id === selectedIds[0]) ?? null;
+  const activePrint = prints.find((p) => p.id === selectedIds[0]) ?? prints[0] ?? null;
+  const activeUrl = activePrint ? (objectUrls[activePrint.id] ?? activePrint.sampleUrl ?? null) : null;
   const loupePrint = prints.find((p) => p.id === loupePrintId) ?? null;
 
   const toggleTheme = () => {
@@ -256,250 +281,272 @@ export function Workbench() {
 
   return (
     <div
-      className="flex h-dvh flex-col overflow-hidden bg-[var(--surround)] text-[var(--paper)]"
+      className="min-h-dvh bg-[var(--surround)] text-[var(--paper)]"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
         ingestFiles(e.dataTransfer.files);
       }}
     >
-      <input ref={fileRef} type="file" accept="image/*" multiple onChange={(e) => ingestFiles(e.target.files)} className="hidden" />
+      <a href="#main-content" className="visually-hidden fixed top-2 left-2 z-50 bg-[var(--paper)] px-3 py-1.5 text-[var(--well)]">
+        Skip to content
+      </a>
 
-      {/* Compact Top Bar */}
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--line)] bg-[var(--panel)] px-3">
-        <div className="flex items-center gap-4">
-          <span className="text-[13px] font-semibold tracking-tight">Aperture</span>
-          <nav aria-label="Workspace modes" className="flex items-center gap-1">
-            {(
-              [
-                ["inspect", "Inspect"],
-                ["lineup", "Lineup"],
-                ["eval", "Evaluation"],
-                ["review", "Review"],
-              ] as Array<[WorkbenchMode, string]>
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                aria-current={mode === k ? "page" : undefined}
-                onClick={() => setMode(k)}
-                className={`rounded-[2px] px-2.5 py-1 text-[12px] ${
-                  mode === k
-                    ? "bg-[var(--paper)] text-[var(--well)] font-medium"
-                    : "text-[var(--graphite)] hover:text-[var(--paper)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-        </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={(e) => ingestFiles(e.target.files)}
+        className="hidden"
+      />
 
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => fileRef.current?.click()}>Add images</Button>
-          <Button size="sm" variant="ghost" onClick={() => setCommandOpen(true)}>
-            Commands <KeyHint>⌘K</KeyHint>
-          </Button>
-          <Button size="sm" variant="ghost" onClick={toggleTheme}>
-            {settings.theme === "dark" ? "Light" : "Dark"}
-          </Button>
+      {/* Sticky Editorial Top Bar with Scroll Progress Hairline */}
+      <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--panel)]">
+        <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-4 px-5 md:px-8">
+          <div className="flex items-center gap-6 min-w-0">
+            <a href="#inspect" className="text-[0.875rem] font-semibold tracking-tight text-[var(--paper)] shrink-0">
+              Aperture
+            </a>
+            <nav aria-label="Sections" className="hidden md:flex items-center gap-5 text-[0.75rem] text-[var(--graphite)]">
+              <a href="#inspect" className="hover:text-[var(--paper)] transition-colors">Inspect</a>
+              <a href="#guide" className="hover:text-[var(--paper)] transition-colors">Guide</a>
+              <a href="#workbench" className="hover:text-[var(--paper)] transition-colors">Workbench</a>
+              <a href="#audit" className="hover:text-[var(--paper)] transition-colors">Audit</a>
+              <a href="#hosting" className="hover:text-[var(--paper)] transition-colors">Hosting</a>
+            </nav>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="paper" onClick={() => fileRef.current?.click()}>
+              Add images
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setCommandOpen(true)} className="hidden sm:inline-flex">
+              Commands <KeyHint>⌘K</KeyHint>
+            </Button>
+            <Button size="sm" variant="ghost" onClick={toggleTheme}>
+              {settings.theme === "dark" ? "Light" : "Dark"}
+            </Button>
+          </div>
         </div>
+        <div aria-hidden="true" className="scroll-rule h-[1px] w-full bg-[var(--pencil)]" />
       </header>
 
-      {/* Main 3-Pane Body */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[200px_1fr_290px] min-h-0 overflow-hidden">
-        {/* Left Rail: Sets / Filter / Group */}
-        <aside className="hidden lg:flex flex-col gap-4 border-r border-[var(--line)] bg-[var(--panel)] p-3 overflow-y-auto text-[12px]">
-          <div className="space-y-1.5">
-            <div className="font-medium text-[var(--paper)]">Group by</div>
-            {(["domain", "label", "state", "score"] as GroupByMode[]).map((g) => (
-              <button
-                key={g}
-                type="button"
-                aria-pressed={groupBy === g}
-                onClick={() => setGroupBy(g)}
-                className={`block w-full rounded-[2px] px-2 py-1 text-left capitalize ${
-                  groupBy === g ? "bg-[var(--well)] text-[var(--paper)]" : "text-[var(--graphite)] hover:text-[var(--paper)]"
-                }`}
-              >
-                {g}
-              </button>
-            ))}
+      <main id="main-content">
+        {hydrationNote && (
+          <div role="alert" className="border-b border-[var(--safelight)] bg-[var(--panel)] px-5 py-2 text-[0.75rem] text-[var(--safelight)]">
+            {hydrationNote}
           </div>
+        )}
 
-          <div className="space-y-1.5 border-t border-[var(--line)] pt-3">
-            <div className="font-medium text-[var(--paper)]">State filter</div>
-            {(["all", "accepted", "unsure", "outside_domain", "failed"] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                aria-pressed={filterState === st}
-                onClick={() => setFilterState(st)}
-                className={`block w-full rounded-[2px] px-2 py-1 text-left ${
-                  filterState === st ? "bg-[var(--well)] text-[var(--paper)]" : "text-[var(--graphite)] hover:text-[var(--paper)]"
-                }`}
-              >
-                {st.replaceAll("_", " ")}
-              </button>
-            ))}
-          </div>
+        {/* Band 1: Editorial Hero + Live Photographic Classifier */}
+        <HeroClassifier
+          activePrint={activePrint}
+          activeUrl={activeUrl}
+          jobProgress={jobProgress}
+          onCancelJob={(jobId) => cancelMapRef.current.get(jobId)?.()}
+          onOpenFiles={() => fileRef.current?.click()}
+          onRunPrint={runPrint}
+          onSelectPrint={(id) => setSelectedIds([id])}
+          onOpenLoupe={(id) => setLoupePrintId(id)}
+          onPixelStatsChange={setPixelStats}
+        />
 
-          <div className="space-y-1.5 border-t border-[var(--line)] pt-3">
-            <div className="font-medium text-[var(--paper)]">Domain filter</div>
-            {["all", "roads", "crops", "fruits", "animals", "outside_domain"].map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={filterDomain === d}
-                onClick={() => setFilterDomain(d)}
-                className={`block w-full rounded-[2px] px-2 py-1 text-left capitalize ${
-                  filterDomain === d ? "bg-[var(--well)] text-[var(--paper)]" : "text-[var(--graphite)] hover:text-[var(--paper)]"
-                }`}
-              >
-                {d.replaceAll("_", " ")}
-              </button>
-            ))}
-            {filterLabel && (
-              <Button size="sm" onClick={() => setFilterLabel(null)}>Clear label: {filterLabel}</Button>
-            )}
-          </div>
+        {/* Band 2: Deterministic Live Evidence Guide */}
+        <EvidenceGuidePanel
+          print={activePrint}
+          pixels={pixelStats}
+          baselines={shortcutBaselines}
+        />
 
-          <div className="mt-auto border-t border-[var(--line)] pt-3 text-[11px] text-[var(--graphite)] space-y-1">
-            <div>Model sizes (downloaded on demand):</div>
-            <div>SigLIP-B/16: ~{MODEL_SPECS.siglip.approxDownloadMB} MB</div>
-            <div>ViT-1K: ~{MODEL_SPECS.vit.approxDownloadMB} MB</div>
-            <div>DETR: ~{MODEL_SPECS.detr.approxDownloadMB} MB</div>
-          </div>
-        </aside>
-
-        {/* Centre Workspace */}
-        <main id="main-content" className="min-h-0 overflow-hidden bg-[var(--surround)]">
-          {hydrationNote && (
-            <div role="alert" className="border-b border-[var(--safelight)] bg-[var(--panel)] px-4 py-2 text-[12px] text-[var(--safelight)]">
-              {hydrationNote}
-            </div>
-          )}
-          {mode === "inspect" && <LightTable prints={filteredPrints} onRunPrint={runPrint} />}
-          {mode === "lineup" && <LineupPanel />}
-          {mode === "eval" && <EvaluationLab />}
-          {mode === "review" && <ReviewQueue />}
-        </main>
-
-        {/* Right Rail: Evidence */}
-        <aside className="hidden lg:flex flex-col gap-4 border-l border-[var(--line)] bg-[var(--panel)] p-3 overflow-y-auto text-[12px]">
-          <div className="font-medium">Evidence</div>
-          {!activePrint ? (
-            <p className="text-[var(--graphite)]">Select a print on the table to inspect evidence.</p>
-          ) : (
-            <div className="space-y-4">
+        {/* Band 3: Full Light Table / Lineup / Evaluation / Review Workbench */}
+        <section id="workbench" className="border-b border-[var(--line)]">
+          <div className="mx-auto max-w-[1440px] px-5 py-12 md:px-8 space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-1">
-                <div className="truncate font-medium">{activePrint.fileName}</div>
-                <StateMark state={activePrint.state} />
-                {activePrint.state === "idle" && (
-                  <div className="pt-2">
-                    <Button variant="paper" size="sm" onClick={() => runPrint(activePrint)}>Run inspection</Button>
+                <div className="text-[0.75rem] text-[var(--graphite)]">Batch workspace</div>
+                <h2 className="text-[1.25rem] font-semibold text-[var(--paper)]">
+                  Light table, lineup, evaluation &amp; review
+                </h2>
+              </div>
+              <nav aria-label="Workbench modes" className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    ["inspect", "Contact table"],
+                    ["lineup", "Lineup"],
+                    ["eval", "Evaluation lab"],
+                    ["review", "Review queue"],
+                  ] as Array<[WorkbenchMode, string]>
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-current={mode === k ? "page" : undefined}
+                    onClick={() => setMode(k)}
+                    className={`rounded-[2px] border px-2.5 py-1 text-[0.75rem] transition-colors ${
+                      mode === k
+                        ? "border-[var(--paper)] bg-[var(--paper)] text-[var(--well)] font-medium"
+                        : "border-[var(--line)] text-[var(--graphite)] hover:text-[var(--paper)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+            </div>
+
+            <div className="border border-[var(--line)] rounded-[2px] overflow-hidden flex flex-col h-[min(78dvh,740px)] bg-[var(--surround)]">
+              <div className="flex-1 grid grid-cols-1 lg:grid-cols-[190px_1fr_270px] min-h-0 overflow-hidden">
+                {/* Left Rail */}
+                <aside className="hidden lg:flex flex-col gap-4 border-r border-[var(--line)] bg-[var(--panel)] p-3 overflow-y-auto text-[0.75rem]">
+                  <div className="space-y-1">
+                    <div className="font-medium text-[var(--paper)]">Group by</div>
+                    {(["domain", "label", "state", "score"] as GroupByMode[]).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        aria-pressed={groupBy === g}
+                        onClick={() => setGroupBy(g)}
+                        className={`block w-full rounded-[2px] px-2 py-1 text-left capitalize ${
+                          groupBy === g ? "bg-[var(--well)] text-[var(--paper)]" : "text-[var(--graphite)] hover:text-[var(--paper)]"
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
                   </div>
-                )}
-                {activePrint.state !== "idle" && (
-                  <div className="pt-1">
-                    <Button size="sm" onClick={() => setLoupePrintId(activePrint.id)}>Open in loupe</Button>
+                  <div className="space-y-1 border-t border-[var(--line)] pt-3">
+                    <div className="font-medium text-[var(--paper)]">State filter</div>
+                    {(["all", "accepted", "unsure", "outside_domain", "failed"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        aria-pressed={filterState === st}
+                        onClick={() => setFilterState(st)}
+                        className={`block w-full rounded-[2px] px-2 py-1 text-left ${
+                          filterState === st ? "bg-[var(--well)] text-[var(--paper)]" : "text-[var(--graphite)] hover:text-[var(--paper)]"
+                        }`}
+                      >
+                        {st.replaceAll("_", " ")}
+                      </button>
+                    ))}
                   </div>
-                )}
+                  <div className="space-y-1 border-t border-[var(--line)] pt-3">
+                    <div className="font-medium text-[var(--paper)]">Domain filter</div>
+                    {["all", "roads", "crops", "fruits", "animals", "outside_domain"].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        aria-pressed={filterDomain === d}
+                        onClick={() => setFilterDomain(d)}
+                        className={`block w-full rounded-[2px] px-2 py-1 text-left capitalize ${
+                          filterDomain === d ? "bg-[var(--well)] text-[var(--paper)]" : "text-[var(--graphite)] hover:text-[var(--paper)]"
+                        }`}
+                      >
+                        {d.replaceAll("_", " ")}
+                      </button>
+                    ))}
+                    {filterLabel && (
+                      <Button size="sm" onClick={() => setFilterLabel(null)}>Clear: {filterLabel}</Button>
+                    )}
+                  </div>
+                  <div className="mt-auto border-t border-[var(--line)] pt-3 text-[0.6875rem] text-[var(--graphite)] space-y-0.5 tabular-nums">
+                    <div>Download on demand:</div>
+                    <div>SigLIP-B/16 ~{MODEL_SPECS.siglip.approxDownloadMB} MB</div>
+                    <div>ViT-1K ~{MODEL_SPECS.vit.approxDownloadMB} MB</div>
+                    <div>DETR ~{MODEL_SPECS.detr.approxDownloadMB} MB</div>
+                  </div>
+                </aside>
+
+                {/* Centre Workspace */}
+                <div className="min-h-0 overflow-hidden bg-[var(--surround)]">
+                  {mode === "inspect" && <LightTable prints={filteredPrints} onRunPrint={runPrint} />}
+                  {mode === "lineup" && <LineupPanel />}
+                  {mode === "eval" && <EvaluationLab />}
+                  {mode === "review" && <ReviewQueue />}
+                </div>
+
+                {/* Right Rail */}
+                <aside className="hidden lg:flex flex-col gap-3 border-l border-[var(--line)] bg-[var(--panel)] p-3 overflow-y-auto text-[0.75rem]">
+                  <div className="font-medium">Selected print</div>
+                  {!activePrint ? (
+                    <p className="text-[var(--graphite)]">Select a print to inspect evidence.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <div className="truncate font-medium">{activePrint.fileName}</div>
+                        <StateMark state={activePrint.state} />
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {activePrint.state === "idle" && (
+                            <Button variant="paper" size="sm" onClick={() => runPrint(activePrint)}>Run</Button>
+                          )}
+                          <Button size="sm" onClick={() => setLoupePrintId(activePrint.id)}>Open loupe</Button>
+                        </div>
+                      </div>
+                      {activePrint.routing && (
+                        <div className="border-t border-[var(--line)] pt-2.5 space-y-0.5 tabular-nums">
+                          <div className="text-[var(--graphite)]">Router</div>
+                          <div>{activePrint.routing.category} · {activePrint.routing.score.toFixed(3)}</div>
+                          <div className="text-[0.6875rem] text-[var(--graphite)]">
+                            margin {activePrint.routing.margin.toFixed(3)} · {activePrint.routing.backend}
+                          </div>
+                        </div>
+                      )}
+                      {activePrint.state === "accepted" && activePrint.routing && (() => {
+                        const f = getDomainFact(activePrint.routing.category);
+                        return f ? (
+                          <p className="border-t border-[var(--line)] pt-2.5 text-[0.6875rem] text-[var(--graphite)]">{f.body}</p>
+                        ) : null;
+                      })()}
+                      {activePrint.routing && getDomainDisclaimer(activePrint.routing.category) && (
+                        <p className="border-t border-[var(--line)] pt-2.5 text-[0.6875rem] text-[var(--safelight)]">
+                          {getDomainDisclaimer(activePrint.routing.category)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </aside>
               </div>
 
-              {activePrint.routing && (
-                <div className="border-t border-[var(--line)] pt-3 space-y-1">
-                  <div className="text-[var(--graphite)]">Answer (SigLIP router)</div>
-                  <div>{activePrint.routing.category} · similarity {activePrint.routing.score.toFixed(3)}</div>
-                  <div className="text-[11px] text-[var(--graphite)] tabular-nums">
-                    margin {activePrint.routing.margin.toFixed(3)} · {activePrint.routing.backend} · {activePrint.routing.latencyMs} ms
-                  </div>
-                  {activePrint.routing.rejectionReason && (
-                    <p className="text-[11px] text-[var(--safelight)]">{activePrint.routing.rejectionReason}</p>
+              {/* Workbench Footer Bar */}
+              <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--panel)] px-3 text-[0.6875rem]">
+                <div className="flex items-center gap-3 min-w-0">
+                  {jobProgress ? (
+                    <>
+                      <span className="truncate">
+                        {jobProgress.text}
+                        {typeof jobProgress.percent === "number" ? ` (${Math.round(jobProgress.percent)}%)` : ""}
+                      </span>
+                      <Button size="sm" variant="pencil" onClick={() => cancelMapRef.current.get(jobProgress.jobId)?.()}>
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="text-[var(--graphite)]">Idle · Double-click any print for full-screen Loupe</span>
                   )}
                 </div>
-              )}
-
-              {activePrint.domainOutput && (
-                <div className="border-t border-[var(--line)] pt-3 space-y-1">
-                  <div className="text-[var(--graphite)]">Domain ranking (similarity)</div>
-                  {activePrint.domainOutput.topK.slice(0, 4).map((k) => (
-                    <div key={k.label} className="flex justify-between tabular-nums">
-                      <span>{k.label.replaceAll("_", " ")}</span>
-                      <span className="text-[var(--graphite)]">{k.score.toFixed(3)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activePrint.vitOutput && (
-                <div className="border-t border-[var(--line)] pt-3 space-y-1">
-                  <div className="text-[var(--graphite)]">ViT-1K (softmax probability)</div>
-                  {activePrint.vitOutput.topK.slice(0, 4).map((k) => (
-                    <div key={k.label} className="flex justify-between tabular-nums">
-                      <span>{k.label}</span>
-                      <span className="text-[var(--graphite)]">{(k.score * 100).toFixed(1)}%</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activePrint.state === "accepted" && activePrint.routing && (() => {
-                const fact = getDomainFact(activePrint.routing.category);
-                if (!fact) return null;
-                return (
-                  <div className="border-t border-[var(--line)] pt-3 space-y-1 text-[11px] text-[var(--graphite)]">
-                    <div className="text-[var(--paper)] font-medium">Trust & dataset note</div>
-                    <p>{fact.body}</p>
-                    <div>Source: {fact.sourceLabel}</div>
-                  </div>
-                );
-              })()}
-
-              {activePrint.routing && getDomainDisclaimer(activePrint.routing.category) && (
-                <p className="border-t border-[var(--line)] pt-3 text-[11px] text-[var(--safelight)]">
-                  {getDomainDisclaimer(activePrint.routing.category)}
-                </p>
-              )}
-
-              {activePrint.errorMessage && (
-                <p className="border-t border-[var(--line)] pt-3 text-[11px] text-[var(--pencil)]">
-                  {activePrint.errorMessage}
-                </p>
-              )}
+                <label className="hidden sm:flex items-center gap-2 text-[var(--graphite)]">
+                  <span>Threshold</span>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={0.9}
+                    step={0.01}
+                    value={thresholdOverride ?? settings.minSimilarity}
+                    onChange={(e) => setThresholdOverride(Number(e.target.value))}
+                    className="lt-range w-28"
+                  />
+                  <span className="tabular-nums w-8 text-right">
+                    {(thresholdOverride ?? settings.minSimilarity).toFixed(2)}
+                  </span>
+                </label>
+              </div>
             </div>
-          )}
-        </aside>
-      </div>
+          </div>
+        </section>
 
-      {/* Bottom Filmstrip / Job Queue / Threshold Scrubber */}
-      <footer className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--panel)] px-3 text-[11px]">
-        <div className="flex items-center gap-3 min-w-0">
-          {jobProgress ? (
-            <>
-              <span className="truncate">{jobProgress.text}{typeof jobProgress.percent === "number" ? ` (${Math.round(jobProgress.percent)}%)` : ""}</span>
-              <Button size="sm" variant="pencil" onClick={() => cancelMapRef.current.get(jobProgress.jobId)?.()}>
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <span className="text-[var(--graphite)]">Idle · Double-click any print to open Loupe</span>
-          )}
-        </div>
-        <label className="hidden sm:flex items-center gap-2 text-[var(--graphite)]">
-          <span>Threshold</span>
-          <input
-            type="range"
-            min={0.05}
-            max={0.9}
-            step={0.01}
-            value={thresholdOverride ?? settings.minSimilarity}
-            onChange={(e) => setThresholdOverride(Number(e.target.value))}
-            className="lt-range w-28"
-          />
-          <span className="tabular-nums w-8 text-right">{(thresholdOverride ?? settings.minSimilarity).toFixed(2)}</span>
-        </label>
-      </footer>
+        {/* Band 4 & 5: What we built, Dataset Audit, Status Ledger, Hosting & Agent Hook */}
+        <ProjectMonograph baselines={shortcutBaselines} />
+      </main>
 
       {loupePrint && (objectUrls[loupePrint.id] ?? loupePrint.sampleUrl) && (
         <LoupeView
