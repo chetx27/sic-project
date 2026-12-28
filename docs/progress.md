@@ -62,3 +62,53 @@ Branch: `rebuild/phase-1-truth` (branched from `main` `7e81173f`).
 - Web Worker, Dexie IndexedDB migration, Zustand, Zod validation, offline self-hosted fonts (`Archivo`), file splitting (<300 lines) → **Phase 4**.
 - Full Light Table design system, palette audit, and visual screenshots → **Phase 5**.
 - Note: `eslint`, `prettier`, and `playwright` are not yet added to CI (`web/package.json` uses `typescript ^7.0.2`, check plugin compatibility in Phase 4/8).
+
+---
+
+## Phases 2–8 — Data Governance, Baselines, Architecture, and Light Table Workbench (Complete for CPU-verifiable scope)
+
+Branch: `rebuild/phase-1-truth` (continues from `b22b3760`; user directed completing all remaining phases without stopping).
+
+### Phase 2 — Data Governance
+- Generated `data/manifest.csv` (`10,499` images, `manifest_sha256`: `931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa`, `seed = 42`) and `data/manifest_summary.json` read-only via `scripts/build_manifest.py`.
+- Fixed cross-label `group_id` split leakage discovered by `tests/test_manifest_and_splits.py`: `assign_group_splits()` now assigns every `group_id` globally per domain using seeded largest-first balanced allocation (`train = 7,400`, `validation = 1,542`, `test = 1,557`).
+- Added `scripts/fetch_data.py` (SHA-256 verification and upstream instructions) and `docs/DATA_CARD.md` with verified licences (RDD2022 CC-BY-SA-4.0, PlantVillage CC-BY-SA-3.0, Fruits-360 CC-BY-SA-4.0 for `1,503` `100×100` cut-outs; `496` non-`100×100` fruit photos and Animals-10 per-image rights flagged UNVERIFIED).
+- Proposal to remove tracked `dataset/raw/` without rewriting git history is documented in `docs/DATA_CARD.md` (awaiting explicit user approval).
+
+### Phase 3 — Shortcut Baselines, Calibration, Explanations, ONNX Pipeline
+- Ran `scripts/shortcut_baselines.py` on the leak-free manifest and committed `web/public/metrics/shortcut_baselines.json` with bootstrap 95% CIs and roads leave-one-country-out majority accuracy.
+  - Animals (`n_test=750`, chance `10.0%`): meta `20.0%`, size `23.1%`, RGB `21.6%`.
+  - Crops (`n_test=290`, chance `50.0%`): meta `21.0%` (in-sample species correlation `72.0%`), size `45.5%`, RGB `71.0%`.
+  - Fruits (`n_test=297`, chance `25.0%`): meta `33.7%`, size `40.1%`, RGB `75.4%`.
+  - Roads (`n_test=220`, chance `33.3%`): meta `64.6%`, size `52.3%`, RGB `37.3%`; LOCO majority is `0.0%` on `China_Drone`, `China_MotorBike`, and `United_States`.
+- Added `src/calibration.py`, `src/explanations.py`, `src/onnx_export.py`, `configs/{roads,crops,fruits,animals}.json`, and `tests/test_calibration_and_explanations.py` (`6/6` passed).
+- No GPU/TensorFlow runtime is available locally, so trained domain classifier weights and ONNX bundles are **not** fabricated (`models/classifiers/*.keras` remain 0-byte placeholders; `web/public/models/` is empty).
+
+### Phases 4–7 — Light Table Architecture & Features
+- Installed exact packages in `web/`: `dexie`, `zustand`, `zod`, `@fontsource-variable/archivo`; self-hosted `web/src/fonts/archivo-latin-wdth-normal.woff2` via `next/font/local`.
+- Built typed domain/storage/inference/store layers: `web/src/domain/{types,schemas,calibration}.ts`, `web/src/storage/db.ts` (Dexie IndexedDB Blob storage + legacy `localStorage` migration), `web/src/inference/{registry,protocol,worker,client}.ts` (Web Worker owning Transformers.js caches, cancellation, WebGPU→WASM fallback, cold/warm timings, progressive 4×4 `OffscreenCanvas` occlusion sensitivity), `web/src/store/useWorkbenchStore.ts`.
+- Fixed `pipe` call signature typing in `web/src/inference/worker.ts` (lines 47 & 80) so `tsc --noEmit` passes with explicit `hypothesis_template`.
+- Fixed `sampleUrl` fallback for the 4 initial sample prints in `Workbench.tsx`, `LightTable.tsx`, `LineupPanel.tsx`, and `ReviewQueue.tsx`.
+- Built Light Table UI (`web/src/ui/Primitives.tsx`, `web/src/features/{table/LightTable,loupe/LoupeView,lineup/LineupPanel,eval/EvaluationLab,review/ReviewQueue,shell/Workbench,shell/CommandMenu}.tsx`).
+- Dynamically imported `LoupeView`, `LineupPanel`, `EvaluationLab`, and `ReviewQueue` in `Workbench.tsx`, dropping initial `/` JS from `418.4 KB` to `286.2 KB` gzipped (`247.7 KB` gz excluding Next's `polyfills` chunk).
+- Updated `web/next.config.ts` with CSP, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
+- Updated `.github/workflows/ci.yml` to run `ruff check src scripts tests app.py`, `pytest -v tests/`, and `node --test tests/*.test.mjs`.
+- Added `docs/{DATA_CARD,MODEL_CARD,ARCHITECTURE,DECISIONS}.md`.
+
+### Verification output (exact runs)
+- `.venv/bin/ruff check src scripts tests app.py` → `All checks passed!`
+- `.venv/bin/pytest -v tests/` → `39 passed in 3.96s`
+- `cd web && node --test tests/calibration.test.mjs` → `2 pass, 0 fail`
+- `cd web && rm -rf .next && npm run build && npm run typecheck` → `8/8` static routes compiled; `tsc --noEmit` exit `0`; initial `/` JS `286.2 KB gz` (`8 scripts`)
+- Light Table colour audit (named hues + hex/rgb) → zero green/emerald/teal/cyan/blue/indigo/violet UI colours (only prompt text `"healthy green foliage"` in `registry.ts:60` and comment in `globals.css:7`)
+- Silent catch audit in `web/src/` → `NO_SILENT_CATCHES`
+- Banned-copy grep across `web/src src scripts docs README.md app.py` → clean outside historical audit notes in `docs/`
+
+### Remaining external / approval gates (honest status)
+- **GPU model training & parity tests:** train MobileNetV3-Large / EfficientNetV2-B0 / SigLIP linear probe using `configs/*.json`, export dual-output ONNX bundles, verify `<= 0.01` Python-vs-browser parity, and commit evaluated `web_metrics_bundle.json`.
+- **Field test sets:** collect >=50 licensed or self-taken photos per domain (never trained or tuned on).
+- **`dataset/raw/` git untracking:** awaiting explicit user approval before running `git rm -r --cached dataset/raw` (and optional history rewrite).
+- **Live browser QA / visual review:** Chrome remote debugging was unavailable (`ENOENT: DevToolsActivePort`), so Playwright end-to-end tests, axe checks, 60 fps measurement with 1,000 prints, and Section 9 screenshots at `360 / 768 / 1440 / 1920 px` remain to be run in an environment with Chromium.
+- **Files > 300 lines (tracked transparently):** `Workbench.tsx` (515), `worker.ts` (440), `LoupeView.tsx` (428).
+- **Tooling note:** `eslint` and `prettier` are not yet configured in CI (`typescript ^7.0.2` compatibility needs verification).
+- **Initial JS budget:** `286.2 KB gz` on `/` (exceeds strict `250 KB gz` target by `36.2 KB`, primarily Next.js `polyfills` + `framer-motion`).

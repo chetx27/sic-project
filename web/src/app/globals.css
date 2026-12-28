@@ -1,35 +1,44 @@
 @import "tailwindcss";
 
-/* Phase 1 neutral base tokens. Full Light Table design system (Archivo,
-   #303030 surround, pencil #F0483C, safelight #F5A623) is built in Phase 5. */
+/* The Light Table — strictly neutral photo-grading greys.
+   Semantic exceptions only:
+   - pencil (#F0483C): marks made by a person (selection, corrections, annotations)
+   - safelight (#F5A623): doubt (Unsure, disagreement, warnings)
+   No green, blue, teal, cyan, indigo, or violet outside photographs. */
 :root {
-  color-scheme: light dark;
-  --bg: #262626;
-  --surface: #303030;
+  color-scheme: dark light;
+  --surround: #303030;
+  --panel: #262626;
   --well: #171717;
+  --paper: #f2f2f2;
+  --graphite: #a8a8a8;
   --line: rgba(242, 242, 242, 0.14);
-  --ink: #f2f2f2;
-  --muted: #a8a8a8;
   --pencil: #f0483c;
   --safelight: #f5a623;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #e5e5e5;
-  --surface: #f2f2f2;
-  --well: #d4d4d4;
-  --line: rgba(23, 23, 23, 0.16);
-  --ink: #171717;
-  --muted: #525252;
+  --surround: #e2e2e2;
+  --panel: #efefef;
+  --well: #cfcfcf;
+  --paper: #1a1a1a;
+  --graphite: #525252;
+  --line: rgba(26, 26, 26, 0.16);
+  --pencil: #c92d22;
+  --safelight: #9e6200;
 }
 
 html,
 body {
   min-height: 100dvh;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  margin: 0;
+  background-color: var(--surround);
+  color: var(--paper);
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  accent-color: var(--paper);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -41,7 +50,7 @@ dialog:modal {
   overscroll-behavior: contain;
 }
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.72);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -59,7 +68,7 @@ dialog::backdrop {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--paper);
   outline-offset: 2px;
 }
 
@@ -67,4 +76,35 @@ dialog::backdrop {
   overflow: auto;
   max-inline-size: 100%;
   container-type: inline-size;
+}
+
+input[type="range"].lt-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: var(--line);
+}
+input[type="range"].lt-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--paper);
+  cursor: pointer;
+}
+input[type="range"].lt-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
