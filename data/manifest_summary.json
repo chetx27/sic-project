@@ -1,0 +1,23 @@
+{
+  "seed": 42,
+  "total_images": 10499,
+  "manifest_sha256": "931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa",
+  "split_counts": {
+    "train": 7400,
+    "validation": 1542,
+    "test": 1557
+  },
+  "domain_counts": {
+    "animals": 5000,
+    "crops": 2000,
+    "fruits": 1999,
+    "roads": 1500
+  },
+  "licence_counts": {
+    "UNVERIFIED_PER_IMAGE (Kaggle listing: GPL-2.0)": 5000,
+    "CC-BY-SA-3.0 (verified)": 2000,
+    "UNVERIFIED (exclude or replace before redistribution)": 496,
+    "CC-BY-SA-4.0 (verified for Fruits-360; upstream IDs lost by rename)": 1503,
+    "CC-BY-SA-4.0 (verified)": 1500
+  }
+}
