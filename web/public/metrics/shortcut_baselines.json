@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-28T13:09:12.317366+00:00",
+  "manifest_sha256": "931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa",
+  "seed": 42,
+  "source": "scripts/shortcut_baselines.py",
+  "domains": {
+    "animals": {
+      "num_classes": 10,
+      "chance_accuracy": 0.1,
+      "metadata_only": {
+        "accuracy": 0.2,
+        "ci95": [
+          0.1733,
+          0.228
+        ],
+        "n_train": 3500,
+        "n_test": 750
+      },
+      "image_size_only": {
+        "accuracy": 0.2307,
+        "ci95": [
+          0.1987,
+          0.2587
+        ],
+        "n_train": 3500,
+        "n_test": 750
+      },
+      "mean_rgb_only": {
+        "accuracy": 0.216,
+        "ci95": [
+          0.188,
+          0.2453
+        ],
+        "n_train": 3500,
+        "n_test": 750
+      }
+    },
+    "crops": {
+      "num_classes": 2,
+      "chance_accuracy": 0.5,
+      "metadata_only": {
+        "accuracy": 0.2103,
+        "ci95": [
+          0.1621,
+          0.2586
+        ],
+        "n_train": 1435,
+        "n_test": 290
+      },
+      "image_size_only": {
+        "accuracy": 0.4552,
+        "ci95": [
+          0.3966,
+          0.5138
+        ],
+        "n_train": 1435,
+        "n_test": 290
+      },
+      "mean_rgb_only": {
+        "accuracy": 0.7103,
+        "ci95": [
+          0.6586,
+          0.7621
+        ],
+        "n_train": 1435,
+        "n_test": 290
+      }
+    },
+    "fruits": {
+      "num_classes": 4,
+      "chance_accuracy": 0.25,
+      "metadata_only": {
+        "accuracy": 0.3367,
+        "ci95": [
+          0.2861,
+          0.3906
+        ],
+        "n_train": 1406,
+        "n_test": 297
+      },
+      "image_size_only": {
+        "accuracy": 0.4007,
+        "ci95": [
+          0.3468,
+          0.4579
+        ],
+        "n_train": 1406,
+        "n_test": 297
+      },
+      "mean_rgb_only": {
+        "accuracy": 0.7542,
+        "ci95": [
+          0.7071,
+          0.8013
+        ],
+        "n_train": 1406,
+        "n_test": 297
+      }
+    },
+    "roads": {
+      "num_classes": 3,
+      "chance_accuracy": 0.3333,
+      "metadata_only": {
+        "accuracy": 0.6455,
+        "ci95": [
+          0.5818,
+          0.7047
+        ],
+        "n_train": 1059,
+        "n_test": 220
+      },
+      "image_size_only": {
+        "accuracy": 0.5227,
+        "ci95": [
+          0.4591,
+          0.5864
+        ],
+        "n_train": 1059,
+        "n_test": 220
+      },
+      "mean_rgb_only": {
+        "accuracy": 0.3727,
+        "ci95": [
+          0.3136,
+          0.4365
+        ],
+        "n_train": 1059,
+        "n_test": 220
+      },
+      "leave_one_country_out_majority": {
+        "China_Drone": {
+          "majority_pred": "Normal_Roads",
+          "accuracy": 0.0,
+          "n_test": 74
+        },
+        "China_MotorBike": {
+          "majority_pred": "Normal_Roads",
+          "accuracy": 0.0,
+          "n_test": 77
+        },
+        "Czech": {
+          "majority_pred": "Potholes",
+          "accuracy": 0.157,
+          "n_test": 121
+        },
+        "India": {
+          "majority_pred": "Cracks",
+          "accuracy": 0.0737,
+          "n_test": 475
+        },
+        "Japan": {
+          "majority_pred": "Normal_Roads",
+          "accuracy": 0.1199,
+          "n_test": 267
+        },
+        "Norway": {
+          "majority_pred": "Potholes",
+          "accuracy": 0.0954,
+          "n_test": 346
+        },
+        "United_States": {
+          "majority_pred": "Normal_Roads",
+          "accuracy": 0.0,
+          "n_test": 140
+        }
+      }
+    }
+  }
+}
