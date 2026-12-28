@@ -32,14 +32,7 @@ env/
 .DS_Store
 Thumbs.db
 
-# Next.js web app build artifacts & dependencies
-web/node_modules/
-web/.next/
-web/out/
-web/.env*.local
-*.tsbuildinfo
-
-# Large raw dataset & exported browser model bundles (keep in Drive / HF Hub)
+# Large raw dataset & exported model reports (keep in Drive / HF Hub)
 dataset/raw/
 models/tfjs/
 models/onnx/
