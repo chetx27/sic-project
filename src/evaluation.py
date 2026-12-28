@@ -6,7 +6,7 @@ Generates strictly real held-out test metrics (never hardcoded placeholders):
 - Per-class metrics and confusion matrix
 - Expected Calibration Error (ECE) & reliability diagram bins
 - Confidence histogram (correct vs. incorrect predictions)
-- Unified `web_metrics_bundle.json` consumed by the Next.js Analytics page
+- Unified `web_metrics_bundle.json` summary export helper (legacy Next.js consumer removed; retained for compatibility)
 """
 
 from __future__ import annotations

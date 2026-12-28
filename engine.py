@@ -7,13 +7,13 @@ and real Grad-CAM overlays with exact per-stage latency timings.
 
 from __future__ import annotations
 
+import json
 import math
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
@@ -32,12 +32,16 @@ OPENCLIP_CHOICES: Dict[str, Tuple[str, str]] = {
 }
 
 MODELS_DIR = PROJECT_ROOT / "models" / "classifiers"
+RETRIEVAL_INDEX_PATH = PROJECT_ROOT / "models" / "retrieval_index.npz"
+RETRIEVAL_META_PATH = PROJECT_ROOT / "models" / "retrieval_meta.json"
 
-SHORTCUT_WARNINGS: Dict[str, str] = {
-    "roads": "Caution: winning fusion_mlp test accuracy (68.2%) barely beats country metadata alone (64.6%); LOCO drops to 16.8–20.8% on unseen countries.",
-    "crops": "Caution: winning clip_mlp test accuracy (72.1%; 68.3% on shared species) barely beats mean RGB alone (71.0%); PlantVillage uses lab backgrounds.",
-    "fruits": "Note: 75.2% of training images are 100×100 cut-outs; real-world phone-photo accuracy is not yet measured.",
-    "animals": "Note: per-image licences in Animals-10 remain unverified.",
+CAM_METHODS: Tuple[str, ...] = ("Grad-CAM", "Grad-CAM++")
+
+SHORTCUT_CAVEATS: Dict[str, str] = {
+    "roads": "Dataset caveat: Roads accuracy sits close to the country-metadata shortcut baseline and drops steeply on unseen countries (LOCO). Not a professional road inspection.",
+    "crops": "Dataset caveat: Crops accuracy sits close to the mean-RGB shortcut baseline; PlantVillage uses detached lab-background leaves. Not an agronomic diagnosis.",
+    "fruits": "Dataset caveat: 75.2% of Fruits training images are 100×100 cut-outs; held-out phone-photo accuracy is not yet measured.",
+    "animals": "Dataset caveat: Animals-10 per-image licences remain unverified; filename origin correlates with class.",
 }
 
 CLIP_TEMPLATES: Tuple[str, ...] = (
@@ -112,10 +116,10 @@ REFERENCE_MAP: Dict[str, str] = {
     "squirrel": "animals/Squirrel",
 }
 
-COLORMAPS: Dict[str, int] = {
-    "Viridis": cv2.COLORMAP_VIRIDIS,
-    "Inferno": cv2.COLORMAP_INFERNO,
-    "Jet": cv2.COLORMAP_JET,
+COLORMAPS: Dict[str, str] = {
+    "Viridis": "COLORMAP_VIRIDIS",
+    "Inferno": "COLORMAP_INFERNO",
+    "Jet": "COLORMAP_JET",
 }
 
 
@@ -133,6 +137,16 @@ class LatencyBreakdown:
     clip_forward_ms: float
     gradcam_ms: float
     total_ms: float
+
+
+@dataclass
+class RetrievalNeighbor:
+    path: str
+    domain: str
+    label: str
+    source: str
+    similarity: float
+    exists_locally: bool
 
 
 @dataclass
@@ -163,6 +177,10 @@ class ClassificationResult:
     trained_top5: Optional[List[RankedPrediction]] = None
     trained_warning: Optional[str] = None
     cam_stats: Optional[Dict[str, object]] = None
+    cam_method: str = "Grad-CAM"
+    cam_target_label: Optional[str] = None
+    neighbors: Optional[List[RetrievalNeighbor]] = None
+    image_sha256: Optional[str] = None
 
     def to_json_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -288,13 +306,23 @@ def load_timm_bundle(model_name: str, device: str):
     return model, labels, data_cfg
 
 
+def _load_npz_safe(npz_path: Path) -> Dict[str, np.ndarray]:
+    """Load NPZ eagerly preferring allow_pickle=False; fall back only for legacy object arrays."""
+    try:
+        with np.load(npz_path, allow_pickle=False) as z:
+            return {k: z[k] for k in z.files}
+    except ValueError:
+        with np.load(npz_path, allow_pickle=True) as z:
+            return {k: z[k] for k in z.files}
+
+
 def load_trained_probes() -> Dict[str, Dict[str, object]]:
     """Load portable calibrated linear/MLP heads from models/classifiers/*.npz."""
     probes: Dict[str, Dict[str, object]] = {}
     if not MODELS_DIR.exists():
         return probes
     for npz_path in sorted(MODELS_DIR.glob("*.npz")):
-        data = np.load(npz_path, allow_pickle=True)
+        data = _load_npz_safe(npz_path)
         kind = str(data["model_kind"].tolist()) if "model_kind" in data else "linear"
         fmode = str(data["feature_mode"].tolist()) if "feature_mode" in data else "clip"
         entry: Dict[str, object] = {
@@ -315,6 +343,49 @@ def load_trained_probes() -> Dict[str, Dict[str, object]]:
             entry["intercept"] = data["intercept"].astype(np.float32)
         probes[npz_path.stem] = entry
     return probes
+
+
+def load_retrieval_index() -> Optional[Tuple[np.ndarray, Dict[str, object]]]:
+    """Load training-split-only OpenCLIP retrieval index if present."""
+    if not RETRIEVAL_INDEX_PATH.exists() or not RETRIEVAL_META_PATH.exists():
+        return None
+    emb = np.load(RETRIEVAL_INDEX_PATH, allow_pickle=False)["embeddings"].astype(np.float32)
+    meta = json.loads(RETRIEVAL_META_PATH.read_text(encoding="utf-8"))
+    return emb, meta
+
+
+def query_nearest_neighbors(
+    query_vec: np.ndarray,
+    retrieval_bundle: Optional[Tuple[np.ndarray, Dict[str, object]]],
+    top_k: int = 5,
+) -> List[RetrievalNeighbor]:
+    """Return top-K most similar training-split images by cosine similarity."""
+    if retrieval_bundle is None:
+        return []
+    emb, meta = retrieval_bundle
+    q = query_vec.astype(np.float32)
+    q = q / max(float(np.linalg.norm(q)), 1e-8)
+    sims = emb @ q
+    k = max(1, min(top_k, len(sims)))
+    idxs = np.argsort(sims)[::-1][:k]
+    paths = meta["paths"]
+    domains = meta["domains"]
+    labels = meta["labels"]
+    sources = meta["sources"]
+    out: List[RetrievalNeighbor] = []
+    for i in idxs:
+        rel = str(paths[int(i)])
+        out.append(
+            RetrievalNeighbor(
+                path=rel,
+                domain=str(domains[int(i)]),
+                label=str(labels[int(i)]),
+                source=str(sources[int(i)]),
+                similarity=round(float(sims[int(i)]), 4),
+                exists_locally=(PROJECT_ROOT / rel).exists(),
+            )
+        )
+    return out
 
 
 def _gelu(x: np.ndarray) -> np.ndarray:
@@ -427,21 +498,26 @@ def run_gradcam(
     target_class_idx: int,
     colormap_name: str = "Viridis",
     alpha: float = 0.45,
+    method: str = "Grad-CAM",
 ) -> Tuple[np.ndarray, np.ndarray, Dict[str, object]]:
-    """Compute true Grad-CAM activation map, real focus stats, and blended RGB overlay."""
-    from pytorch_grad_cam import GradCAM
+    """Compute true Grad-CAM or Grad-CAM++ activation map, real focus stats, and RGB overlay."""
+    from pytorch_grad_cam import GradCAM, GradCAMPlusPlus
     from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 
     target_layer = _pick_cam_target_layer(model)
-    with GradCAM(model=model, target_layers=[target_layer]) as cam:
+    cam_cls = GradCAMPlusPlus if method == "Grad-CAM++" else GradCAM
+    with cam_cls(model=model, target_layers=[target_layer]) as cam:
         grayscale_cam = cam(
             input_tensor=input_tensor,
             targets=[ClassifierOutputTarget(int(target_class_idx))],
         )[0]
 
+    import cv2
+
     stats = _compute_cam_stats(grayscale_cam)
     gray_u8 = np.uint8(np.clip(grayscale_cam * 255.0, 0, 255))
-    cmap = COLORMAPS.get(colormap_name, cv2.COLORMAP_VIRIDIS)
+    cmap_attr = COLORMAPS.get(colormap_name, "COLORMAP_VIRIDIS")
+    cmap = getattr(cv2, cmap_attr, cv2.COLORMAP_VIRIDIS)
     heat_bgr = cv2.applyColorMap(gray_u8, cmap)
     heat_rgb = cv2.cvtColor(heat_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
     blended = np.clip((1.0 - alpha) * cropped_rgb + alpha * heat_rgb, 0.0, 1.0)
@@ -462,8 +538,12 @@ def classify_image(
     cam_alpha: float = 0.45,
     clip_model_label: str = f"{DEFAULT_OPENCLIP_MODEL}/{DEFAULT_OPENCLIP_PRETRAINED}",
     trained_probes: Optional[Dict[str, Dict[str, object]]] = None,
+    cam_method: str = "Grad-CAM",
+    cam_target_rank: int = 0,
+    retrieval_bundle: Optional[Tuple[np.ndarray, Dict[str, object]]] = None,
+    image_sha256: Optional[str] = None,
 ) -> Tuple[ClassificationResult, Optional[np.ndarray], np.ndarray]:
-    """Run both timm ImageNet-1K and OpenCLIP zero-shot classification with real Grad-CAM."""
+    """Run timm ImageNet-1K, OpenCLIP zero-shot, trained probes, retrieval, and Grad-CAM/++."""
     import torch
 
     t_total0 = time.perf_counter()
@@ -571,13 +651,22 @@ def classify_image(
                     trained_top5 = d_top5
                     trained_ood_distance = max(r_dist, d_dist)
                     trained_is_ood = bool(r_ood or d_ood)
-                    trained_warning = SHORTCUT_WARNINGS.get(trained_domain)
+                    trained_warning = SHORTCUT_CAVEATS.get(trained_domain)
                 else:
                     trained_warning = (
                         f"Winning {trained_domain} model uses {fmode} features; select ConvNeXt-Base to activate it."
                     )
 
-    # 4. Real Grad-CAM on the top ImageNet-1K class from timm backbone
+    # 3c. Similar training-split image retrieval (OpenCLIP ViT-B-32 space only)
+    neighbors: List[RetrievalNeighbor] = []
+    if retrieval_bundle is not None and clip_model_label.startswith(f"{retrieval_bundle[1]['backbone']}/"):
+        clip_vec_ret = img_feat[0].cpu().numpy().astype(np.float32)
+        neighbors = query_nearest_neighbors(clip_vec_ret, retrieval_bundle, top_k=5)
+
+    # 4. Real Grad-CAM / Grad-CAM++ on selected timm ImageNet-1K class (default: top-1)
+    safe_rank = max(0, min(int(cam_target_rank), len(top_idx) - 1))
+    cam_target_idx = int(top_idx[safe_rank])
+    cam_target_label = timm_top5[safe_rank].label
     gradcam_overlay: Optional[np.ndarray] = None
     gradcam_error: Optional[str] = None
     cam_stats: Optional[Dict[str, object]] = None
@@ -590,9 +679,10 @@ def classify_image(
                 model=timm_model,
                 input_tensor=timm_tensor,
                 cropped_rgb=cropped_rgb,
-                target_class_idx=int(top_idx[0]),
+                target_class_idx=cam_target_idx,
                 colormap_name=colormap_name,
                 alpha=cam_alpha,
+                method=cam_method,
             )
         except Exception as exc:  # Surface error transparently to UI
             gradcam_error = f"{type(exc).__name__}: {exc}"
@@ -648,5 +738,9 @@ def classify_image(
         trained_top5=trained_top5,
         trained_warning=trained_warning,
         cam_stats=cam_stats,
+        cam_method=cam_method,
+        cam_target_label=cam_target_label,
+        neighbors=neighbors,
+        image_sha256=image_sha256,
     )
     return result, gradcam_overlay, cropped_u8

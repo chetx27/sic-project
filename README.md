@@ -5,7 +5,7 @@
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C?logo=pytorch&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-39%20passing-22C55E)
+![Tests](https://img.shields.io/badge/pytest-45%20passing-22C55E)
 ![Lint](https://img.shields.io/badge/ruff-clean-0EA5E9)
 
 ---
@@ -14,11 +14,11 @@
 
 - **Lazy loading (idle until upload):** Opening the app never downloads or runs PyTorch weights on its own. Models load once on demand via `@st.cache_resource` only after you upload an image, capture from webcam, or explicitly click a sample.
 - **Fixes the Mango vs Apple failure mode:** ImageNet-1K and COCO-80 omit plain `"mango"` and crop-disease classes, forcing mangoes into `"apple"` or `"Granny Smith"`. Aperture pairs a **calibrated domain classifier** (`fruits` / `animals` / `crops` / `roads`) with **OpenCLIP multi-template zero-shot recognition** so real mangoes resolve directly to **Mango**.
-- **5-model comparative benchmark per domain:** `scripts/train_proper.py` benchmarks `clip_linear`, `clip_mlp`, `convnext_linear`, `fusion_linear`, and `fusion_mlp` on leak-free global per-domain group splits (`10,499` images), selecting winners strictly by **validation macro-F1** with validation-only **temperature scaling**.
-- **True Grad-CAM explainability:** Gradient-weighted Class Activation Maps targeting the final convolutional stage (`pytorch-grad-cam`) with real focus quadrant, peak `(x%, y%)`, center-vs-border energy ratio, Viridis/Inferno/Jet colormaps, and opacity control.
-- **Honest audit & shortcut testing:** Every trained model is benchmarked directly against **metadata-only**, **image-size-only**, and **mean-RGB-only** baselines, plus **Roads leave-one-country-out** evaluation and a **Crops shared-species control**.
-- **Grounded Evidence Assistant:** Deterministic local Q&A driven strictly by active predictions, Grad-CAM hotspot stats, and committed audit JSON — plus optional session-only BYO API key support for **Gemini**, **OpenAI**, or **Groq**.
-- **Batch scoring & exports:** Multi-image batch queue with summary KPIs (`Images`, `Avg Latency`, `Uncertain`, `OOD Flagged`), **CSV/JSON** batch export, and per-image diagnostic JSON reports with 24-bin luminance histograms.
+- **5-model CLIP/ConvNeXt/Fusion + 5-CNN transfer benchmark:** Compares `clip_linear`, `clip_mlp`, `convnext_linear`, `fusion_linear`, and `fusion_mlp` (`scripts/train_proper.py`) **plus** `MobileNetV2`, `MobileNetV3-Large`, `EfficientNetB0`, `ResNet50`, and `DenseNet121` (`scripts/benchmark_cnns.py`, reporting ROC-AUC, weighted F1, ECE, params, MB, MPS & CPU latency) on identical leak-free splits.
+- **True Grad-CAM & Grad-CAM++ explainability:** Gradient-weighted Class Activation Maps (`pytorch-grad-cam`) with method toggle (`Grad-CAM` / `Grad-CAM++`), target-class picker (top-1..5 `timm`), peak quadrant, center/border energy ratio, colormaps, and opacity control.
+- **Similar-image retrieval (train split only):** Precomputed OpenCLIP `ViT-B-32` retrieval index (`models/retrieval_index.npz`, `7,400` train images — zero val/test leakage) displays the top-5 closest training neighbors with cosine similarity.
+- **5-tab Studio + Dataset Explorer + History & Feedback:** `Studio`, `Dataset Explorer` (imbalance SVG, dimensions, perceptual near-duplicates, sample provenance, licence table, contact sheet, 19-class gallery), `Model Intelligence` (reliability & risk-coverage SVGs, confusion matrices, CNN benchmark, LOCO), `Evidence Assistant`, and `History & Batch` (SQLite log, human corrections, retraining queue, CSV/JSON export, explicit Run-triggered batching).
+- **Full Audit Suite:** See [PROJECT_AUDIT.md](PROJECT_AUDIT.md), [DATASET_AUDIT.md](DATASET_AUDIT.md), [MODEL_AUDIT.md](MODEL_AUDIT.md), [UI_UX_AUDIT.md](UI_UX_AUDIT.md), and [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md).
 
 ---
 
@@ -84,6 +84,20 @@ Splits are assigned **globally per domain by `group_id`** (`train = 7,400`, `val
 
 *★ Selected strictly by validation macro-F1 (ties broken by first evaluated candidate) without peeking at test.*
 
+### Classic 5-CNN Transfer Benchmark (`data/cnn_benchmark.json`)
+
+Measured via `scripts/benchmark_cnns.py` on **Apple Silicon MPS** (`224×224`, identical `data/manifest.csv` splits, frozen ImageNet features + validation-tuned class-balanced L2 logistic regression + validation temperature scaling):
+
+| Backbone | Params / FP32 Size | MPS / CPU Latency | Animals Acc (AUC) | Crops Acc (AUC) | Fruits Acc (AUC) | Roads Acc (AUC) |
+|---|---:|---:|---:|---:|---:|---:|
+| **MobileNetV2** | `2.22M` / `8.5 MB` | `36.7 / 27.0 ms` | `96.8%` (`0.9987`) | `58.6%` (`0.7119`) | `100.0%` (`1.0000`) | `63.2%` (`0.8128`) |
+| **MobileNetV3-Large** | `4.20M` / `16.0 MB` | `41.7 / 28.7 ms` | `97.5%` (`0.9992`) | `65.5%` (`0.7575`) | `100.0%` (`1.0000`) | `65.0%` (`0.8055`) |
+| **EfficientNetB0** | `4.01M` / `15.3 MB` | `52.1 / 38.0 ms` | `97.7%` (`0.9993`) | `58.6%` (`0.6805`) | `99.7%` (`1.0000`) | `63.6%` (`0.8236`) |
+| **ResNet50** | `23.51M` / `89.7 MB` | `39.7 / 67.7 ms` | `97.7%` (`0.9991`) | `56.6%` (`0.6583`) | `100.0%` (`1.0000`) | **`69.1%`** (`0.8173`) |
+| **DenseNet121** | `6.95M` / `26.5 MB` | `108.6 / 243.4 ms` | `95.7%` (`0.9983`) | `54.1%` (`0.5790`) | `100.0%` (`1.0000`) | `65.5%` (`0.8135`) |
+
+*Note: On `crops`, every frozen ImageNet CNN scores below the `71.0%` mean-RGB shortcut baseline (`54.1%–65.5%`). Full Stage-2 end-to-end fine-tuning requires GPU/Colab (`src/model_training.py`, `configs/*.json`).*
+
 ### Generalization Checks
 
 - **Crops shared-species control** (9 species having both `Healthy` and `Diseased`, `n_train = 1,217`, `n_test = 290`): **68.3%** accuracy (`65.4%` macro F1).
@@ -138,8 +152,15 @@ Open **http://localhost:8501**. No models load until you upload an image or clic
 # 3. Train & benchmark all 5 architectures per domain (saves models/classifiers/*.npz)
 .venv/bin/python scripts/train_proper.py
 
-# 4. Lint & unit tests
-.venv/bin/ruff check app.py agent.py engine.py styles.py scripts src tests
+# 4. Run perceptual duplicate / quality audit + contact sheet
+.venv/bin/python scripts/audit_dataset.py
+
+# 5. Benchmark 5 classic CNN backbones + build train-only retrieval index
+.venv/bin/python scripts/benchmark_cnns.py
+.venv/bin/python scripts/build_retrieval_index.py
+
+# 6. Lint & unit tests
+.venv/bin/ruff check app.py agent.py engine.py history_store.py styles.py scripts src tests
 .venv/bin/pytest -v tests/
 ```
 
@@ -211,7 +232,9 @@ See [docs/DATA_CARD.md](docs/DATA_CARD.md), [docs/MODEL_CARD.md](docs/MODEL_CARD
 
 ## Honest Limitations
 
-- **Roads (`68.2%`) and Crops (`72.1%`; `68.3%` shared-species)** remain close to trivial shortcut accuracy (`64.6%` metadata, `71.0%` mean RGB) and generalize poorly across unseen countries (`16.8%`–`33.7%` LOCO). Outputs are **not** professional road engineering inspections or agronomic diagnoses.
+- **122 perceptual near-duplicate pairs leak across splits:** 64-bit dHash (`<=2`, RGB MAD `<=2.0`) detected `135` same-split and `122` cross-split pairs (0 cross-class, 0 exact SHA-256) in `animals`. Re-splitting with dHash connected-component grouping is queued in [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md).
+- **Quick-sample provenance:** All 5 `samples/*.jpg` previews originate from `train` split (and `samples/pothole.jpg` is a wide Norwegian highway frame); upload your own photo for true out-of-sample inspection.
+- **Roads (`68.2%` fusion_mlp; `69.1%` ResNet50) and Crops (`72.1%`; `68.3%` shared-species)** remain close to trivial shortcut accuracy (`64.6%` metadata, `71.0%` mean RGB) and generalize poorly across unseen countries (`16.8%`–`33.7%` LOCO). Outputs are **not** professional road engineering inspections or agronomic diagnoses.
 - **Fruits (`100.0%`)** reflects the committed split where `75.2%` of images are `100×100` cut-outs; held-out real-world field phone photos (≥50 per domain) are still needed.
 - **Animals-10** per-image rights remain unverified.
 - **Raw images tracked historically:** `.git` is `~1.4 GB` because `dataset/raw/` was committed early. Removal from future commits (`git rm -r --cached dataset/raw`) is pending explicit sign-off so collaborator history stays intact.

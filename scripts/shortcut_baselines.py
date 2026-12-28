@@ -6,7 +6,7 @@ Measures how accurately trivial non-semantic cues predict each domain's label:
   3. mean_rgb_only   (mean & std of R, G, B channels)
 
 Also evaluates roads leave-one-country-out majority-class accuracy.
-Outputs web/public/metrics/shortcut_baselines.json with bootstrap 95% CIs.
+Outputs data/shortcut_baselines.json with bootstrap 95% CIs.
 """
 
 from __future__ import annotations

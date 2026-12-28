@@ -29,6 +29,18 @@ Five architectures were compared per domain on the same leak-free group splits u
 | `Norway` | 20.8% | 346 | Cracks, Normal_Roads, Potholes |
 | `India` | 16.8% | 475 | Cracks, Normal_Roads, Potholes |
 
+## Classic 5-CNN Transfer Benchmark (`data/cnn_benchmark.json`)
+
+Benchmarked on identical `data/manifest.csv` splits via `scripts/benchmark_cnns.py` (PyTorch/`timm` frozen `224×224` features + validation-tuned class-balanced L2 logistic regression + validation temperature scaling on Apple Silicon MPS):
+
+| Backbone | Size (fp32) | MPS / CPU (ms) | Animals (AUC) | Crops (AUC) | Fruits (AUC) | Roads (AUC) |
+|---|---:|---:|---:|---:|---:|---:|
+| MobileNetV2 | 8.5 MB | 36.7 / 27.0 | 96.8% (0.9987) | 58.6% (0.7119) | 100.0% (1.0000) | 63.2% (0.8128) |
+| MobileNetV3-Large | 16.0 MB | 41.7 / 28.7 | 97.5% (0.9992) | 65.5% (0.7575) | 100.0% (1.0000) | 65.0% (0.8055) |
+| EfficientNetB0 | 15.3 MB | 52.1 / 38.0 | 97.7% (0.9993) | 58.6% (0.6805) | 99.7% (1.0000) | 63.6% (0.8236) |
+| ResNet50 | 89.7 MB | 39.7 / 67.7 | 97.7% (0.9991) | 56.6% (0.6583) | 100.0% (1.0000) | 69.1% (0.8173) |
+| DenseNet121 | 26.5 MB | 108.6 / 243.4 | 95.7% (0.9983) | 54.1% (0.5790) | 100.0% (1.0000) | 65.5% (0.8135) |
+
 ## Honest Limitations
 
 - **Roads (`68.2%`) and Crops (`72.1%`; `68.3%` shared-species)** remain close to trivial shortcut accuracy (`64.6%` metadata, `71.0%` mean RGB) and drop sharply across unseen countries (`16.8%`–`33.7%` LOCO). Not safe for real-world inspection or diagnosis.

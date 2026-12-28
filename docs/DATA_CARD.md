@@ -17,7 +17,7 @@ Leakage verified by `tests/test_manifest_and_splits.py` (zero shared `group_id` 
 
 Total image files: **10,499** (`fruits/Apple` has **499**, not 500). Non-image `.gitkeep` files ignored: `16`.
 
-## Measured Shortcut Baselines (`web/public/metrics/shortcut_baselines.json`)
+## Measured Shortcut Baselines (`data/shortcut_baselines.json`)
 
 | Domain | Chance | Metadata only (95% CI) | Image size only (95% CI) | Mean RGB only (95% CI) |
 |---|---:|---:|---:|---:|

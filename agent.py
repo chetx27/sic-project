@@ -14,8 +14,6 @@ from __future__ import annotations
 import json
 from typing import List, Optional, Tuple
 
-import requests
-
 from engine import ClassificationResult
 
 
@@ -67,12 +65,14 @@ def _build_local_answer(
 
     if any(k in q for k in ("grad-cam", "gradcam", "heatmap", "where", "look", "focus", "region", "pixel")):
         if result.gradcam_error:
-            return f"Grad-CAM failed on this run: `{result.gradcam_error}`."
+            return f"{result.cam_method} failed on this run: `{result.gradcam_error}`."
         cs = result.cam_stats
         if not cs:
-            return "Grad-CAM is currently turned off in the sidebar. Enable **Generate Grad-CAM overlay** and re-run."
+            return "Attribution overlay is currently turned off in the sidebar. Enable **Attribution overlay** and re-run."
+        tgt = result.cam_target_label or result.timm_top5[0].label
         return (
-            f"**Grad-CAM attribution** (targeting `timm` class **`{result.timm_top5[0].label}`** on `{result.backbone_id}`):\n"
+            f"**{result.cam_method} attribution** (targeting `timm` class **`{tgt}`** on `{result.backbone_id}` — "
+            f"shows model activation, not proof of causal understanding):\n"
             f"- Peak activation: **{cs['peak_quadrant']}** (`x={cs['peak_x_pct']:.0f}%`, `y={cs['peak_y_pct']:.0f}%`)\n"
             f"- Top-25% focus area: **{cs['focus_area_pct']:.1f}%** of the 384×384 frame\n"
             f"- Center vs border energy ratio: **{cs['center_vs_border_ratio']:.2f}×** "
@@ -134,7 +134,7 @@ def _build_local_answer(
         return f"```json\n{json.dumps(result.to_json_dict(), indent=2)}\n```"
 
     return (
-        f"Current verdict: **`{result.primary_label}`** (`{result.primary_confidence*100:.1f}%` via OpenCLIP, "
+        f"Current verdict: **`{result.primary_label}`** (`{result.primary_confidence*100:.1f}%` via `{result.primary_source}`, "
         f"`{result.timm_top5[0].label}` via `timm`, total `{result.latency.total_ms:.0f} ms`).\n\n"
         "Try asking: *Why this label?*, *Where is Grad-CAM looking?*, *Can I trust this?*, "
         "*Compare all 3 models*, *What dataset shortcuts apply?*, or *How do I deploy this?*"
@@ -171,10 +171,13 @@ def _call_external_llm(
     user_content = f"Question: {question}\n\nEvidence JSON:\n{json.dumps(evidence, indent=2)}"
 
     try:
+        import requests
+
         if provider == "Gemini":
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+            url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
             resp = requests.post(
                 url,
+                headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
                 json={
                     "system_instruction": {"parts": [{"text": system_prompt}]},
                     "contents": [{"parts": [{"text": user_content}]}],

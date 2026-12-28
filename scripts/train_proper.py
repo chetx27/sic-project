@@ -401,7 +401,7 @@ def save_winning_artifact(
     payload = {
         "model_kind": np.array(cand["kind"]),
         "feature_mode": np.array(feature_mode),
-        "classes": np.array(classes, dtype=object),
+        "classes": np.array(classes),
         "temperature": np.float32(eval_res["temperature"]),
         "centroids": c_arr,
         "ood_max_cos_dist": np.float32(ood_p99),

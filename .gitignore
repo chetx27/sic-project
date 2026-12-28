@@ -14,6 +14,9 @@ __pycache__/
 .ruff_cache/
 .cache/
 
+# Local session prediction history (SQLite)
+data/history.sqlite3
+
 # Virtual environments
 .venv/
 venv/

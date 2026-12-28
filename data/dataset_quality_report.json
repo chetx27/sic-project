@@ -1,0 +1,1006 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-28T17:06:27.978684+00:00",
+  "manifest_sha256": "931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa",
+  "source": "scripts/audit_dataset.py",
+  "totals": {
+    "manifest_images": 10499,
+    "disk_visible_files": 10499,
+    "untracked_in_manifest": 0,
+    "corrupted_or_missing": 0,
+    "small_images_under_128px": 1520,
+    "exact_sha256_duplicates": 0,
+    "near_dup_same_split": 135,
+    "near_dup_cross_split": 122,
+    "near_dup_cross_class": 0
+  },
+  "formats": {
+    "JPEG": 10496,
+    "PNG": 3
+  },
+  "color_modes": {
+    "RGB": 10497,
+    "RGBA": 2
+  },
+  "extensions": {
+    ".jpeg": 3859,
+    ".jpg": 6637,
+    ".png": 3
+  },
+  "licences": {
+    "UNVERIFIED_PER_IMAGE (Kaggle listing: GPL-2.0)": 5000,
+    "CC-BY-SA-3.0 (verified)": 2000,
+    "UNVERIFIED (exclude or replace before redistribution)": 496,
+    "CC-BY-SA-4.0 (verified for Fruits-360; upstream IDs lost by rename)": 1503,
+    "CC-BY-SA-4.0 (verified)": 1500
+  },
+  "imbalance_ratios": {
+    "animals": 1.0,
+    "crops": 1.0833,
+    "fruits": 1.002,
+    "roads": 1.0
+  },
+  "domains": {
+    "animals": {
+      "total": 5000,
+      "num_classes": 10,
+      "imbalance_ratio": 1.0,
+      "class_counts": {
+        "Butterfly": 500,
+        "Cat": 500,
+        "Chicken": 500,
+        "Cow": 500,
+        "Dog": 500,
+        "Elephant": 500,
+        "Horse": 500,
+        "Sheep": 500,
+        "Spider": 500,
+        "Squirrel": 500
+      },
+      "class_split_counts": {
+        "Butterfly": {
+          "train": 350,
+          "validation": 75,
+          "test": 75
+        },
+        "Cat": {
+          "train": 350,
+          "validation": 75,
+          "test": 75
+        },
+        "Chicken": {
+          "train": 350,
+          "test": 75,
+          "validation": 75
+        },
+        "Cow": {
+          "test": 75,
+          "train": 350,
+          "validation": 75
+        },
+        "Dog": {
+          "train": 350,
+          "test": 75,
+          "validation": 75
+        },
+        "Elephant": {
+          "train": 350,
+          "test": 75,
+          "validation": 75
+        },
+        "Horse": {
+          "train": 350,
+          "validation": 75,
+          "test": 75
+        },
+        "Sheep": {
+          "train": 350,
+          "test": 75,
+          "validation": 75
+        },
+        "Spider": {
+          "train": 350,
+          "validation": 75,
+          "test": 75
+        },
+        "Squirrel": {
+          "validation": 75,
+          "train": 350,
+          "test": 75
+        }
+      },
+      "width_stats": {
+        "min": 60.0,
+        "p05": 225.0,
+        "p50": 300.0,
+        "p95": 640.0,
+        "max": 6720.0,
+        "mean": 399.23
+      },
+      "height_stats": {
+        "min": 57.0,
+        "p05": 169.0,
+        "p50": 225.0,
+        "p95": 480.0,
+        "max": 6000.0,
+        "mean": 304.02
+      },
+      "file_kb_stats": {
+        "min": 1.51,
+        "p05": 7.74,
+        "p50": 14.62,
+        "p95": 117.69,
+        "max": 5443.84,
+        "mean": 49.82
+      }
+    },
+    "crops": {
+      "total": 2000,
+      "num_classes": 2,
+      "imbalance_ratio": 1.0833,
+      "class_counts": {
+        "Diseased": 1040,
+        "Healthy": 960
+      },
+      "class_split_counts": {
+        "Diseased": {
+          "train": 715,
+          "test": 158,
+          "validation": 167
+        },
+        "Healthy": {
+          "train": 720,
+          "validation": 108,
+          "test": 132
+        }
+      },
+      "width_stats": {
+        "min": 256.0,
+        "p05": 256.0,
+        "p50": 256.0,
+        "p95": 256.0,
+        "max": 256.0,
+        "mean": 256.0
+      },
+      "height_stats": {
+        "min": 256.0,
+        "p05": 256.0,
+        "p50": 256.0,
+        "p95": 256.0,
+        "max": 256.0,
+        "mean": 256.0
+      },
+      "file_kb_stats": {
+        "min": 5.52,
+        "p05": 9.32,
+        "p50": 16.52,
+        "p95": 22.23,
+        "max": 28.1,
+        "mean": 16.13
+      }
+    },
+    "fruits": {
+      "total": 1999,
+      "num_classes": 4,
+      "imbalance_ratio": 1.002,
+      "class_counts": {
+        "Apple": 499,
+        "Banana": 500,
+        "Mango": 500,
+        "Orange": 500
+      },
+      "class_split_counts": {
+        "Apple": {
+          "train": 349,
+          "validation": 75,
+          "test": 75
+        },
+        "Banana": {
+          "train": 349,
+          "test": 76,
+          "validation": 75
+        },
+        "Mango": {
+          "train": 359,
+          "validation": 71,
+          "test": 70
+        },
+        "Orange": {
+          "train": 349,
+          "validation": 75,
+          "test": 76
+        }
+      },
+      "width_stats": {
+        "min": 100.0,
+        "p05": 100.0,
+        "p50": 100.0,
+        "p95": 540.1,
+        "max": 911.0,
+        "mean": 178.97
+      },
+      "height_stats": {
+        "min": 100.0,
+        "p05": 100.0,
+        "p50": 100.0,
+        "p95": 602.2,
+        "max": 909.0,
+        "mean": 183.07
+      },
+      "file_kb_stats": {
+        "min": 0.78,
+        "p05": 1.25,
+        "p50": 4.48,
+        "p95": 44.31,
+        "max": 118.67,
+        "mean": 11.04
+      }
+    },
+    "roads": {
+      "total": 1500,
+      "num_classes": 3,
+      "imbalance_ratio": 1.0,
+      "class_counts": {
+        "Cracks": 500,
+        "Normal_Roads": 500,
+        "Potholes": 500
+      },
+      "class_split_counts": {
+        "Cracks": {
+          "train": 392,
+          "test": 61,
+          "validation": 47
+        },
+        "Normal_Roads": {
+          "train": 348,
+          "test": 77,
+          "validation": 75
+        },
+        "Potholes": {
+          "train": 319,
+          "test": 82,
+          "validation": 99
+        }
+      },
+      "width_stats": {
+        "min": 512.0,
+        "p05": 512.0,
+        "p50": 720.0,
+        "p95": 4040.0,
+        "max": 4040.0,
+        "mean": 1407.13
+      },
+      "height_stats": {
+        "min": 512.0,
+        "p05": 512.0,
+        "p50": 720.0,
+        "p95": 2041.0,
+        "max": 2044.0,
+        "mean": 983.49
+      },
+      "file_kb_stats": {
+        "min": 29.65,
+        "p05": 46.87,
+        "p50": 76.92,
+        "p95": 1199.44,
+        "max": 2064.21,
+        "mean": 298.8
+      }
+    }
+  },
+  "shortcuts_crosstabs": {
+    "roads_country_by_class": {
+      "China_Drone": {
+        "Cracks": 59,
+        "Potholes": 15
+      },
+      "China_MotorBike": {
+        "Cracks": 56,
+        "Potholes": 21
+      },
+      "Czech": {
+        "Cracks": 22,
+        "Normal_Roads": 80,
+        "Potholes": 19
+      },
+      "India": {
+        "Cracks": 35,
+        "Normal_Roads": 161,
+        "Potholes": 279
+      },
+      "Japan": {
+        "Cracks": 110,
+        "Normal_Roads": 32,
+        "Potholes": 125
+      },
+      "Norway": {
+        "Cracks": 86,
+        "Normal_Roads": 227,
+        "Potholes": 33
+      },
+      "United_States": {
+        "Cracks": 132,
+        "Potholes": 8
+      }
+    },
+    "crops_species_by_class": {
+      "Apple": {
+        "Diseased": 120,
+        "Healthy": 80
+      },
+      "Blueberry": {
+        "Healthy": 80
+      },
+      "Cherry_(including_sour)": {
+        "Diseased": 40,
+        "Healthy": 80
+      },
+      "Corn_(maize)": {
+        "Diseased": 120,
+        "Healthy": 80
+      },
+      "Grape": {
+        "Diseased": 120,
+        "Healthy": 80
+      },
+      "Orange": {
+        "Diseased": 40
+      },
+      "Peach": {
+        "Diseased": 40,
+        "Healthy": 80
+      },
+      "Pepper,_bell": {
+        "Diseased": 40,
+        "Healthy": 80
+      },
+      "Potato": {
+        "Diseased": 80,
+        "Healthy": 80
+      },
+      "Raspberry": {
+        "Healthy": 80
+      },
+      "Soybean": {
+        "Healthy": 80
+      },
+      "Squash": {
+        "Diseased": 40
+      },
+      "Strawberry": {
+        "Diseased": 40,
+        "Healthy": 80
+      },
+      "Tomato": {
+        "Diseased": 360,
+        "Healthy": 80
+      }
+    },
+    "animals_class_by_origin": {
+      "Butterfly": {
+        "OIP_bing_prefix": 500
+      },
+      "Cat": {
+        "numeric_or_other": 500
+      },
+      "Chicken": {
+        "OIP_bing_prefix": 468,
+        "numeric_or_other": 32
+      },
+      "Cow": {
+        "OIP_bing_prefix": 500
+      },
+      "Dog": {
+        "OIP_bing_prefix": 500
+      },
+      "Elephant": {
+        "OIP_bing_prefix": 500
+      },
+      "Horse": {
+        "OIP_bing_prefix": 500
+      },
+      "Sheep": {
+        "OIP_bing_prefix": 124,
+        "numeric_or_other": 376
+      },
+      "Spider": {
+        "OIP_bing_prefix": 176,
+        "numeric_or_other": 324
+      },
+      "Squirrel": {
+        "OIP_bing_prefix": 500
+      }
+    },
+    "fruits_class_by_size": {
+      "Apple": {
+        "100x100": 290,
+        "other": 209
+      },
+      "Banana": {
+        "100x100": 408,
+        "other": 92
+      },
+      "Mango": {
+        "100x100": 500
+      },
+      "Orange": {
+        "100x100": 305,
+        "other": 195
+      }
+    }
+  },
+  "corrupted_examples": [],
+  "near_dup_cross_split_examples": [
+    {
+      "path": "dataset/raw/animals/Butterfly/OIP-sFUIzuoRpACt0rFfYzk2PQHaE7.jpeg",
+      "split": "validation",
+      "label": "animals/Butterfly",
+      "match_path": "dataset/raw/animals/Butterfly/OIP-jkn9zxBnHh4Qy6KB4qq-igHaE7.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Butterfly",
+      "hamming": 2,
+      "rgb_mad": 0.775
+    },
+    {
+      "path": "dataset/raw/animals/Chicken/OIP-2AW-Ey2pmwe-sVfbVAiXZAHaHa.jpeg",
+      "split": "train",
+      "label": "animals/Chicken",
+      "match_path": "dataset/raw/animals/Chicken/OIP-1nFJY00dzPeXBIgAZ7UwHQHaHa.jpeg",
+      "match_split": "validation",
+      "match_label": "animals/Chicken",
+      "hamming": 0,
+      "rgb_mad": 0.565
+    },
+    {
+      "path": "dataset/raw/animals/Chicken/OIP-80yUEkbZNPpK_lng8xAJmQHaFj.jpeg",
+      "split": "train",
+      "label": "animals/Chicken",
+      "match_path": "dataset/raw/animals/Chicken/OIP-3DbkXNZfduFS_rGJb2GXIwHaFj.jpeg",
+      "match_split": "validation",
+      "match_label": "animals/Chicken",
+      "hamming": 1,
+      "rgb_mad": 0.679
+    },
+    {
+      "path": "dataset/raw/animals/Chicken/OIP-8n-fvDeoPq1HZ6AHNLgC4wHaH0.jpeg",
+      "split": "train",
+      "label": "animals/Chicken",
+      "match_path": "dataset/raw/animals/Chicken/OIP-5rfFnNbU8dmSbbt2ru-_QgHaH0.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Chicken",
+      "hamming": 0,
+      "rgb_mad": 0.763
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-VyQJM10iIgRaJuxoKR422QHaFu.jpeg",
+      "split": "test",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-ViCgMKvSkcKbtUPtkBOE6AHaFu.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 1,
+      "rgb_mad": 0.873
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-_2Il44HQzZrQQwqKl7oUOwHaFj.jpeg",
+      "split": "validation",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-T5cqpi4f6MIpVYZUiQYYogHaFj.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 1,
+      "rgb_mad": 1.148
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-aIoqs0GfS8Lmn7guWdBAhgHaE7.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-S5MqPN8adBG7eIPq7atthAHaE9.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Cow",
+      "hamming": 2,
+      "rgb_mad": 1.5
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-gtZ_HvFuWyTB9orXq8kirgAAAA.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-eajkOyFhfWfwOzJCzHGMRgHaFj.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 1.782
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-h9nqwXuCD4MelYpAuWYf_QEsC0.jpeg",
+      "split": "test",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-h9nqwXuCD4MelYpAuWYf_QAAAA.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 1.695
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-G_Ff5574fHnbZNjK-zQyagAAAA.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-ELJNzAmcHkmQbHjNc8aHKwHaEg.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 1.409
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-JeKmidd6XCiw4nHrgqkywAHaFj.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-ELR1K45tUYDDNwSr--n6uQHaFk.jpeg",
+      "match_split": "validation",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 0.846
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-MnRXNpPLE9tHwreVdP5H9QHaFs.jpeg",
+      "split": "validation",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-Bix19gLlpEL-WjNNCGoshAHaFt.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 0.605
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-PZxogvOSmevTRf__JV83lAHaF0.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-IQRMTCJYEznWnUaKWn9VzwHaF1.jpeg",
+      "match_split": "validation",
+      "match_label": "animals/Elephant",
+      "hamming": 1,
+      "rgb_mad": 0.823
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-R0wJ-CAm66YWAsSMoeYswQHaFs.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-Bix19gLlpEL-WjNNCGoshAHaFt.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Elephant",
+      "hamming": 1,
+      "rgb_mad": 0.749
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-RlUfxkd43Vq1c70wJk8sjgHaIB.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-HHwlX82soupqbntSzTz1KgHaIB.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 0.234
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-XiCdsgFYiBIJQo_z2qiEkgHaEg.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-ELJNzAmcHkmQbHjNc8aHKwHaEg.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 0.114
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-YrkykgfBRezEr041yzYScQHaE-.jpeg",
+      "split": "validation",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-YA0uxaxtoKflISNLy4bqfQHaE9.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Elephant",
+      "hamming": 1,
+      "rgb_mad": 1.599
+    },
+    {
+      "path": "dataset/raw/animals/Horse/OIP-sUVNdp6cDo2SpJLo5xc1gQAAAA.jpeg",
+      "split": "test",
+      "label": "animals/Horse",
+      "match_path": "dataset/raw/animals/Horse/OIP-p9A28b2qh03XlwDqwz0D0AHaFk.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Horse",
+      "hamming": 2,
+      "rgb_mad": 0.872
+    },
+    {
+      "path": "dataset/raw/animals/Horse/OIP-sZZLWpFtgLBoxgd5k15l1wHaE5.jpeg",
+      "split": "train",
+      "label": "animals/Horse",
+      "match_path": "dataset/raw/animals/Horse/OIP-mzy08A-ueJ9p4SkCaqTJOwHaE6.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Horse",
+      "hamming": 1,
+      "rgb_mad": 1.436
+    },
+    {
+      "path": "dataset/raw/animals/Horse/OIP-x72m8HffBGDxgob9tjhncAHaFp.jpeg",
+      "split": "validation",
+      "label": "animals/Horse",
+      "match_path": "dataset/raw/animals/Horse/OIP-u9slGe3LPiWnCPaDa94igQHaFp.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Horse",
+      "hamming": 1,
+      "rgb_mad": 1.518
+    },
+    {
+      "path": "dataset/raw/animals/Sheep/OIP-xo1IN2RI2Z83fE9Hqr1K8QHaJ4.jpeg",
+      "split": "train",
+      "label": "animals/Sheep",
+      "match_path": "dataset/raw/animals/Sheep/OIP-urwXzxc3YuQsEM3neY3JQgHaJ3.jpeg",
+      "match_split": "test",
+      "match_label": "animals/Sheep",
+      "hamming": 1,
+      "rgb_mad": 0.824
+    },
+    {
+      "path": "dataset/raw/animals/Sheep/OIP-zAHUNWHBXSZH6aVfjtgSNwHaHv.jpeg",
+      "split": "train",
+      "label": "animals/Sheep",
+      "match_path": "dataset/raw/animals/Sheep/OIP-xPLC7gOOqvuXuHr4AEU-AgHaHu.jpeg",
+      "match_split": "validation",
+      "match_label": "animals/Sheep",
+      "hamming": 1,
+      "rgb_mad": 0.611
+    },
+    {
+      "path": "dataset/raw/animals/Sheep/eb34b5072df4043ed1584d05fb1d4e9fe777ead218ac104497f5c978a6ebb3bf_640.jpg",
+      "split": "test",
+      "label": "animals/Sheep",
+      "match_path": "dataset/raw/animals/Sheep/OIP-zn9gJgxGXYhi-qhMt8wRpgHaEV.jpeg",
+      "match_split": "validation",
+      "match_label": "animals/Sheep",
+      "hamming": 0,
+      "rgb_mad": 1.385
+    },
+    {
+      "path": "dataset/raw/fruits/Apple/Apple_0331.jpg",
+      "split": "validation",
+      "label": "fruits/Apple",
+      "match_path": "dataset/raw/fruits/Apple/Apple_0113.jpg",
+      "match_split": "train",
+      "match_label": "fruits/Apple",
+      "hamming": 0,
+      "rgb_mad": 1.912
+    },
+    {
+      "path": "dataset/raw/fruits/Banana/Banana_0195.jpg",
+      "split": "train",
+      "label": "fruits/Banana",
+      "match_path": "dataset/raw/fruits/Banana/Banana_0132.jpg",
+      "match_split": "test",
+      "match_label": "fruits/Banana",
+      "hamming": 1,
+      "rgb_mad": 0.749
+    }
+  ],
+  "near_dup_cross_class_examples": [],
+  "near_dup_same_split_examples": [
+    {
+      "path": "dataset/raw/animals/Butterfly/OIP-dzcDJ58RFRAjikHb7GH0TwHaFp.jpeg",
+      "split": "train",
+      "label": "animals/Butterfly",
+      "match_path": "dataset/raw/animals/Butterfly/OIP-bGT6VBdFXop90m2xBNtCMwHaFo.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Butterfly",
+      "hamming": 1,
+      "rgb_mad": 1.133
+    },
+    {
+      "path": "dataset/raw/animals/Butterfly/OIP-mXfifOWq-ZCOE2qBPT9z9AHaF-.jpeg",
+      "split": "train",
+      "label": "animals/Butterfly",
+      "match_path": "dataset/raw/animals/Butterfly/OIP-jmELvthWfLSkH-_9hZThbQHaF-.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Butterfly",
+      "hamming": 0,
+      "rgb_mad": 0.94
+    },
+    {
+      "path": "dataset/raw/animals/Butterfly/OIP-sSD5EX-glXYwNVJPKqkymwHaE6.jpeg",
+      "split": "train",
+      "label": "animals/Butterfly",
+      "match_path": "dataset/raw/animals/Butterfly/OIP-kfi6poCoPkvVk5EEBOp4XQHaE6.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Butterfly",
+      "hamming": 0,
+      "rgb_mad": 0.926
+    },
+    {
+      "path": "dataset/raw/animals/Butterfly/OIP-y7f97MUcG6cwDWljxiF8dAHaFo.jpeg",
+      "split": "train",
+      "label": "animals/Butterfly",
+      "match_path": "dataset/raw/animals/Butterfly/OIP-on1EKnz0x4wrWx-hyFuxxQHaFo.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Butterfly",
+      "hamming": 0,
+      "rgb_mad": 0.808
+    },
+    {
+      "path": "dataset/raw/animals/Chicken/OIP-2ytHpJPr6hU1kuRCHZ1IZwHaHa.jpeg",
+      "split": "train",
+      "label": "animals/Chicken",
+      "match_path": "dataset/raw/animals/Chicken/OIP-2jhd41ltLiujoMaq33XwPwHaHa.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Chicken",
+      "hamming": 1,
+      "rgb_mad": 0.391
+    },
+    {
+      "path": "dataset/raw/animals/Chicken/OIP-8D4LIFQse5P23Y58c3kKMQEsEs.jpeg",
+      "split": "train",
+      "label": "animals/Chicken",
+      "match_path": "dataset/raw/animals/Chicken/OIP--8UYtBETwRzYg3sYiJqJeAAAAA.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Chicken",
+      "hamming": 1,
+      "rgb_mad": 1.557
+    },
+    {
+      "path": "dataset/raw/animals/Chicken/OIP-8r-l0kdhJeDeWaNTcBqsmQHaKe.jpeg",
+      "split": "train",
+      "label": "animals/Chicken",
+      "match_path": "dataset/raw/animals/Chicken/OIP-3UlCDkh4anG-Z_CNyreu4gHaKf.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Chicken",
+      "hamming": 1,
+      "rgb_mad": 1.001
+    },
+    {
+      "path": "dataset/raw/animals/Chicken/OIP-AZx6nMVM8qrMiAgZ9UN49wHaHa.jpeg",
+      "split": "train",
+      "label": "animals/Chicken",
+      "match_path": "dataset/raw/animals/Chicken/OIP-3RJbvJfScb064oTqMinUFAHaHa.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Chicken",
+      "hamming": 1,
+      "rgb_mad": 0.383
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-XrRW8Y70cf0oMnqA1caytgAAAA.jpeg",
+      "split": "validation",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-XA3st4apEJUBWSSW_SBXigHaFj.jpeg",
+      "match_split": "validation",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 0.936
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-aBxnvnFEzseD6q4qqM6sMgHaE_.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-XaY_8caZjAoQPqk7LuALSgHaE_.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 2,
+      "rgb_mad": 0.87
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-bPURZXy4idHWUhKuXeL78gHaFJ.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-UrSw8KaxCwNCX5HyLY13mQHaFJ.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 1,
+      "rgb_mad": 1.552
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-biUVHyjdyF-B1idVQTFsvgAAAA.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-VEiBtT67d58D_e0hDq05eAAAAA.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 1,
+      "rgb_mad": 0.997
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-cw4CXbyoy9GaInwU7cs6ewHaE0.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-SKxgltNmGKCsmsYmTDOyTwHaE0.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 0.609
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-cx_OlkgYwe1r4ND3ajZwsQHaIl.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-WWG9YtXg98xTcSMW04K99gAAAA.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 1.435
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-eJyu5QZkWyDMXuEZI5n74wHaFa.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-SyGdC3jWV9OmhciBp_wzMwHaFa.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 0.742
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-ekq-w2inO2ZINJMIkna5RAAAAA.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-VEQuzeSsITBqmUNtoe5X7wHaE8.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 1.04
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-f1R9xCcC4M_hYpc8L7MghAHaFj.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-XhJy8Bticg5rsa4SfWlRfwHaFj.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 1.126
+    },
+    {
+      "path": "dataset/raw/animals/Cow/OIP-gRx7ngB_seJ4VSmxjqQxqAHaFj.jpeg",
+      "split": "train",
+      "label": "animals/Cow",
+      "match_path": "dataset/raw/animals/Cow/OIP-XGtDdPSwiHHbf9TYi2jorAHaFj.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Cow",
+      "hamming": 0,
+      "rgb_mad": 1.016
+    },
+    {
+      "path": "dataset/raw/animals/Dog/OIP-v1zoAzA3_DkE1PnoaSznngAAAA.jpeg",
+      "split": "train",
+      "label": "animals/Dog",
+      "match_path": "dataset/raw/animals/Dog/OIP-uvUYGZDjkr01eK2XZZlB-AHaEI.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Dog",
+      "hamming": 0,
+      "rgb_mad": 1.043
+    },
+    {
+      "path": "dataset/raw/animals/Dog/OIP-yJz4drW6y-uIv3UGklkD2wHaGf.jpeg",
+      "split": "train",
+      "label": "animals/Dog",
+      "match_path": "dataset/raw/animals/Dog/OIP-v996Q3hYlKaK4oZRqkXufQHaGf.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Dog",
+      "hamming": 0,
+      "rgb_mad": 0.196
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-JNkikyFQwFFo1b0zZ8m_xwHaHE.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-I3AosNj49p8uETef7j95zgHaHE.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Elephant",
+      "hamming": 2,
+      "rgb_mad": 0.413
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-L24CXitfG87HKIFVh7hW4gHaE_.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-KweePO_Zp32sBaCQ8CXuTAHaE_.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 0.513
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-Rjm1a25yxTBCDsw0TPW35QHaF7.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-NUtWUuERSdfS72ocnhO_wwHaF7.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 0.533
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-VtLBDVc5P3IcXYPp9YLHwQHaE8.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-U3tWPnZygWN6UNwU1HRd2gHaE7.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Elephant",
+      "hamming": 0,
+      "rgb_mad": 1.313
+    },
+    {
+      "path": "dataset/raw/animals/Elephant/OIP-X-a3t3aeF084JmlQz1D5tgHaHT.jpeg",
+      "split": "train",
+      "label": "animals/Elephant",
+      "match_path": "dataset/raw/animals/Elephant/OIP-7LSiJVl5T9JBJshmZXWNgQAAAA.jpeg",
+      "match_split": "train",
+      "match_label": "animals/Elephant",
+      "hamming": 2,
+      "rgb_mad": 0.876
+    }
+  ],
+  "sample_provenance": [
+    {
+      "sample_file": "samples/apple.jpg",
+      "sha256": "9485f7cfe52da55bf669f360e8bea0418c24329bfbf6eed2d8b7ef0ebe21e20f",
+      "matched_manifest_rows": [
+        {
+          "path": "dataset/raw/fruits/Apple/Apple_0149.jpg",
+          "domain": "fruits",
+          "label": "Apple",
+          "split": "train",
+          "species_or_source": "mixed_non_100x100"
+        }
+      ]
+    },
+    {
+      "sample_file": "samples/diseased_crop.jpg",
+      "sha256": "ee31df7eff3adaaca42248e412510e8d299c764d84b06d61b1474327913e847c",
+      "matched_manifest_rows": [
+        {
+          "path": "dataset/raw/crops/Diseased/Apple___Apple_scab__0340dc35-5215-48ab-8db7-06af99fcb358___FREC_Scab 2966.JPG",
+          "domain": "crops",
+          "label": "Diseased",
+          "split": "train",
+          "species_or_source": "Apple"
+        }
+      ]
+    },
+    {
+      "sample_file": "samples/dog.jpg",
+      "sha256": "9d3791fc0e48b61f98e4ea290759bcf0f2891a1bae5cfb548b60c7d5ccbdee7f",
+      "matched_manifest_rows": [
+        {
+          "path": "dataset/raw/animals/Dog/OIP-tb3HSLxrBJ6L1NDQah6uIgHaHa.jpeg",
+          "domain": "animals",
+          "label": "Dog",
+          "split": "train",
+          "species_or_source": "OIP_bing_prefix"
+        }
+      ]
+    },
+    {
+      "sample_file": "samples/mango.jpg",
+      "sha256": "eb12018fc54d12f788af33ed6273d0c4493d9eaf34d1ac8f17e1997755cb86b6",
+      "matched_manifest_rows": [
+        {
+          "path": "dataset/raw/fruits/Mango/Mango_0001.jpg",
+          "domain": "fruits",
+          "label": "Mango",
+          "split": "train",
+          "species_or_source": "fruits360_100x100"
+        }
+      ]
+    },
+    {
+      "sample_file": "samples/pothole.jpg",
+      "sha256": "d2a966b85309c5e9390290d48dd787db4516a52280d2a710ba3264ea30ce5846",
+      "matched_manifest_rows": [
+        {
+          "path": "dataset/raw/roads/Potholes/Norway_000903.jpg",
+          "domain": "roads",
+          "label": "Potholes",
+          "split": "train",
+          "species_or_source": "Norway"
+        }
+      ]
+    }
+  ],
+  "contact_sheet": "samples/dataset_contact_sheet.jpg"
+}

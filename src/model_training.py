@@ -4,9 +4,8 @@ Two-stage transfer learning training pipeline (Google Colab & local CLI).
 Stage 1: Frozen pretrained backbone -> train custom classification head.
 Stage 2: Selectively unfreeze top backbone layers -> fine-tune with low LR.
 
-Also provides export helpers so Colab-trained models can be dropped directly
-into the browser-only Next.js web app (TensorFlow.js / ONNX) or pushed to
-Hugging Face Hub.
+Also provides optional export helpers for Colab-trained Keras models
+(TensorFlow.js / ONNX) or Hugging Face Hub uploads.
 """
 
 from __future__ import annotations
