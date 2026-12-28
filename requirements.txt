@@ -1,25 +1,14 @@
-# Core ML & Training (local venv or Google Colab)
-tensorflow
-numpy
-pandas
-Pillow
-opencv-python
-scikit-learn
-matplotlib
-seaborn
-jupyter
-ipykernel
-tqdm
-pytest
-
-# Streamlit fallback demo (optional)
-streamlit
-
-# Hugging Face Zero-Shot Routing & Model Hub
-transformers
-torch
-huggingface_hub
-
-# Optional Colab browser/ONNX export
-# tensorflowjs
-# tf2onnx
+streamlit>=1.38.0
+torch==2.2.2; platform_system == "Darwin" and platform_machine == "x86_64"
+torch>=2.2.0; not (platform_system == "Darwin" and platform_machine == "x86_64")
+torchvision==0.17.2; platform_system == "Darwin" and platform_machine == "x86_64"
+torchvision>=0.17.0; not (platform_system == "Darwin" and platform_machine == "x86_64")
+timm>=1.0.0
+open-clip-torch>=2.24.0
+grad-cam>=1.5.0
+opencv-python-headless>=4.9.0,<4.12
+pillow>=10.2.0
+numpy>=1.26.4,<2.0.0
+pandas>=2.2.0
+scikit-learn>=1.5.0
+scipy>=1.13.0

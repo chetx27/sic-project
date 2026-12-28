@@ -1,58 +1,44 @@
-# Aperture
+# Aperture Vision
 
-Visual inspection workbench for images across roads, crops, fruits, and animals. Opens directly onto a neutral grey Light Table (`web/src/features/shell/Workbench.tsx`) with local Web Worker inference, IndexedDB blob storage, real progressive occlusion maps, synchronized model lineup, evaluation/bias lab, and keyboard-first review export.
+100% Pure Python image classification workbench built with **Streamlit**, **PyTorch**, **timm** (`ConvNeXt-Base` / `ConvNeXt-Small` / `EfficientNetV2-S`), **OpenCLIP** (`ViT-B-32`, `laion2b_s34b_b79k`), and **Grad-CAM** (`pytorch-grad-cam`).
 
-> **Status (Phases 0–8 — CPU-verifiable scope complete):** No custom-trained domain classifiers are committed yet (`models/classifiers/*.keras` are 0-byte placeholders; `web/public/models/` is empty). Active browser inference uses pretrained zero-shot SigLIP-B/16 similarity scores, ImageNet-1K ViT-B/16 softmax scores, and DETR object detection — kept on their own scales and never compared numerically across models. Training configs, calibration, abstention, CAM, and dual-output ONNX export code are ready for GPU execution. See [docs/progress.md](docs/progress.md) for verification outputs and remaining external gates.
+No TypeScript, JavaScript, React, or Node.js required.
 
-## Setup
+## Quickstart
 
-**Web app (`web/`):**
-```bash
-cd web
-npm ci
-npm run build
-npm run typecheck
-node --test tests/calibration.test.mjs
-npm run dev
-```
-
-**Python pipeline & checks:**
 ```bash
 python3.11 -m venv .venv
-.venv/bin/pip install -r requirements-dev.lock.txt
-.venv/bin/python scripts/build_manifest.py
-.venv/bin/python scripts/shortcut_baselines.py
-.venv/bin/ruff check src scripts tests
-.venv/bin/pytest -v tests/
+.venv/bin/pip install -r requirements.txt
+.venv/bin/streamlit run app.py
 ```
 
-## Dataset & Measured Shortcut Baselines
+Open **http://localhost:8501** in your browser. Weights download once on first run and stay cached via `@st.cache_resource`.
 
-`data/manifest.csv` (`manifest_sha256`: `931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa`, `seed = 42`) covers **10,499 images** (+16 `.gitkeep`; `fruits/Apple` has 499) split globally by `group_id` per domain (`train = 7,400`, `validation = 1,542`, `test = 1,557`). Zero group or SHA-256 leakage across splits is enforced by `tests/test_manifest_and_splits.py`.
+## Free Hosting (Streamlit Community Cloud)
 
-Measured test-split shortcut baselines from [web/public/metrics/shortcut_baselines.json](web/public/metrics/shortcut_baselines.json) (`scripts/shortcut_baselines.py`, bootstrap 95% CIs):
+1. Push `chetx27/sic-project` (`main`) to GitHub.
+2. Open [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
+3. Click **New app** → Repository: `chetx27/sic-project`, Branch: `main`, Main file path: **`app.py`**.
+4. Click **Deploy**.
 
-| Domain | Images | Chance | Metadata only | Image size only | Mean RGB only | Licence status |
-|---|---:|---:|---:|---:|---:|---|
-| Roads | 1,500 | 33.3% | **64.6%** (58.2–70.5%) | 52.3% (45.9–58.6%) | 37.3% (31.4–43.7%) | CC-BY-SA-4.0 (RDD2022) |
-| Crops | 2,000 | 50.0% | 21.0% (16.2–25.9%)* | 45.5% (39.7–51.4%) | **71.0%** (65.9–76.2%) | CC-BY-SA-3.0 (PlantVillage) |
-| Fruits | 1,999 | 25.0% | 33.7% (28.6–39.1%) | 40.1% (34.7–45.8%) | **75.4%** (70.7–80.1%) | CC-BY-SA-4.0 (`1,503` 100×100); `496` **UNVERIFIED** |
-| Animals | 5,000 | 10.0% | 20.0% (17.3–22.8%) | 23.1% (19.9–25.9%) | 21.6% (18.8–24.5%) | **UNVERIFIED per image** (Kaggle: GPL-2.0) |
+## What it fixes
 
-\*In-sample Crops species-to-condition majority correlation is 72.0% (Phase 0 audit); holding out lab-session groups leaves non-overlapping single-condition species between train and test.
+- **Mango vs Apple bug:** ImageNet-1K and COCO-80 do not contain a plain `"mango"` class, so classifiers limited to those label sets force mangoes into `"apple"` or `"Granny Smith"`. `engine.py` pairs `timm` ConvNeXt-Base with **OpenCLIP zero-shot recognition** covering fruits (including mango, papaya, watermelon, pineapple, pomegranate, guava), roads, crops, animals, outside-domain cues, and custom user-entered labels — keeping the two scales separated honestly.
+- **Image preprocessing:** EXIF orientation fix, automatic RGBA/CMYK/grayscale → RGB conversion (zero BGR/RGB channel flip), aspect-ratio-preserving bicubic resize + center crop, and ImageNet normalization.
+- **Real explainability:** True spatial **Grad-CAM** via `pytorch-grad-cam` targeting the final convolutional stage with Viridis/Inferno/Jet colormap and opacity slider.
+- **Diagnostic telemetry:** Real `preprocess_ms`, `timm_forward_ms`, `clip_forward_ms`, `gradcam_ms`, Shannon entropy, `< 60%` uncertainty flag, real dataset reference preview images (`samples/classes/`), and JSON report download.
 
-## Documentation & Attribution
+## Repository layout
 
-- [docs/DATA_CARD.md](docs/DATA_CARD.md) — provenance, verified licences, shortcuts, and `dataset/raw/` git untrack proposal.
-- [docs/MODEL_CARD.md](docs/MODEL_CARD.md) — active browser models, missing custom weights, and GPU training path.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Web Worker, Dexie IndexedDB, Zustand/Zod, privacy/CSP, and Python modules.
-- [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/progress.md](docs/progress.md) — decisions, exact check outputs, and open gates.
-- Collaborator git history (PR #2–#5) remains intact in Git history; obsolete handoff docs, duplicate legacy notebooks/wrappers, 0-byte model placeholders, and superseded multi-page web routes were removed from the working tree.
-- `src/preprocessing.py` and `tests/test_preprocessing.py` are retained because `src/prediction.py`, `src/category_detection.py`, `src/model_training.py`, and `src/evaluation.py` import preprocessing helpers directly.
+- `app.py` — Streamlit UI with custom dark glassmorphism theme, multi-upload, webcam, 1-click sample gallery, Grad-CAM viewer, dataset audit tab, and JSON export.
+- `engine.py` — PyTorch model loaders, RGB/bicubic preprocessing, `timm` + `OpenCLIP` inference, Grad-CAM, entropy, and reference image lookup.
+- `styles.py` — Custom dark obsidian CSS (`#0A0D12`, frosted glass cards, cyan/emerald/indigo progress bars).
+- `samples/` — 5 sample test images plus 19 real reference previews (`samples/classes/`).
+- `data/` — `manifest.csv` (`10,499` images, leak-free global per-domain group splits), `manifest_summary.json`, and `shortcut_baselines.json`.
+- `src/`, `scripts/`, `configs/`, `tests/` — Manifest builder, shortcut baseline evaluator, calibration/abstention helpers, preprocessing utilities, ONNX export, and pytest suite.
 
 ## Limitations
 
-- Automated outputs for crops and roads are not professional inspections or diagnoses.
-- Zero-shot SigLIP similarity scores are not calibrated probabilities; custom domains are experimental and unevaluated.
-- Trained domain ONNX bundles, held-out field test sets (>=50 photos/domain), Playwright/axe checks, and live Chromium screenshots are still pending.
-- `dataset/raw/` (`10,516` files; `.git` is `1.4G`) remains tracked pending explicit approval to run `git rm -r --cached dataset/raw`.
+- Outputs for roads and crops are automated estimates, not professional engineering or agronomic inspections.
+- Measured shortcut baselines in `data/shortcut_baselines.json` show high non-semantic signal on the raw splits (`roads` metadata `64.6%`, `crops` mean RGB `71.0%`, `fruits` mean RGB `75.4%`). See [docs/DATA_CARD.md](docs/DATA_CARD.md) for licences and known biases.
+- The previous Next.js/TypeScript web app (`web/`) was removed at user request; it remains accessible in Git history (`512e858d`).

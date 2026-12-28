@@ -26,7 +26,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = PROJECT_ROOT / "data" / "manifest.csv"
-OUT_JSON = PROJECT_ROOT / "web" / "public" / "metrics" / "shortcut_baselines.json"
+OUT_JSON = PROJECT_ROOT / "data" / "shortcut_baselines.json"
 SEED = 42
 
 

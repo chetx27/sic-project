@@ -1,0 +1,435 @@
+"""Pure-Python inference engine: PyTorch timm backbone + OpenCLIP zero-shot + Grad-CAM.
+
+Handles EXIF rotation, RGBA/CMYK/grayscale -> RGB conversion, aspect-preserving
+bicubic resize + center crop, ImageNet normalization, entropy/uncertainty calculation,
+and real Grad-CAM overlays with exact per-stage latency timings.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+PROJECT_ROOT = Path(__file__).resolve().parent
+RAW_DATASET_DIR = PROJECT_ROOT / "dataset" / "raw"
+
+DEFAULT_OPENCLIP_MODEL = "ViT-B-32"
+DEFAULT_OPENCLIP_PRETRAINED = "laion2b_s34b_b79k"
+
+BACKBONE_CHOICES: Dict[str, Tuple[str, int]] = {
+    "ConvNeXt-Base (IN22K→1K, 384px)": ("convnext_base.fb_in22k_ft_in1k_384", 384),
+    "ConvNeXt-Small (IN22K→1K, 384px)": ("convnext_small.fb_in22k_ft_in1k_384", 384),
+    "EfficientNetV2-S (IN21K→1K, 384px)": ("tf_efficientnetv2_s.in21k_ft_in1k", 384),
+}
+
+# Broad real-world candidate labels covering repository domains + exotic fruits/objects
+# so OpenCLIP never forces a Mango, Papaya, or Screenshot into an unrelated bucket.
+DOMAIN_LABELS: Dict[str, List[str]] = {
+    "All Domains (Auto)": [
+        # Fruits (core + tropical/common)
+        "mango", "apple", "banana", "orange", "strawberry", "papaya",
+        "pineapple", "watermelon", "grapes", "pomegranate", "guava", "lemon", "pear", "peach",
+        # Roads
+        "pothole in an asphalt road", "cracks in an asphalt road", "normal clean paved road",
+        # Crops
+        "diseased plant leaf with spots or blight", "healthy green plant leaf",
+        # Animals
+        "butterfly", "cat", "chicken", "cow", "dog", "elephant", "horse", "sheep", "spider", "squirrel",
+        # Outside / general
+        "human portrait", "car or vehicle", "laptop or phone screen", "building or room", "cooked food dish",
+    ],
+    "Fruits": [
+        "mango", "apple", "banana", "orange", "strawberry", "papaya",
+        "pineapple", "watermelon", "grapes", "pomegranate", "guava", "lemon", "pear", "peach",
+    ],
+    "Roads": [
+        "cracks in an asphalt road",
+        "normal clean paved road without damage",
+        "pothole in an asphalt road",
+    ],
+    "Crops": [
+        "diseased plant leaf with spots, rust, or blight",
+        "healthy green plant leaf",
+    ],
+    "Animals": [
+        "butterfly", "cat", "chicken", "cow", "dog",
+        "elephant", "horse", "sheep", "spider", "squirrel",
+    ],
+}
+
+REFERENCE_MAP: Dict[str, str] = {
+    "mango": "fruits/Mango",
+    "apple": "fruits/Apple",
+    "banana": "fruits/Banana",
+    "orange": "fruits/Orange",
+    "cracks in an asphalt road": "roads/Cracks",
+    "normal clean paved road without damage": "roads/Normal_Roads",
+    "normal clean paved road": "roads/Normal_Roads",
+    "pothole in an asphalt road": "roads/Potholes",
+    "diseased plant leaf with spots, rust, or blight": "crops/Diseased",
+    "diseased plant leaf with spots or blight": "crops/Diseased",
+    "healthy green plant leaf": "crops/Healthy",
+    "butterfly": "animals/Butterfly",
+    "cat": "animals/Cat",
+    "chicken": "animals/Chicken",
+    "cow": "animals/Cow",
+    "dog": "animals/Dog",
+    "elephant": "animals/Elephant",
+    "horse": "animals/Horse",
+    "sheep": "animals/Sheep",
+    "spider": "animals/Spider",
+    "squirrel": "animals/Squirrel",
+}
+
+COLORMAPS: Dict[str, int] = {
+    "Viridis": cv2.COLORMAP_VIRIDIS,
+    "Inferno": cv2.COLORMAP_INFERNO,
+    "Jet": cv2.COLORMAP_JET,
+}
+
+
+@dataclass
+class RankedPrediction:
+    label: str
+    probability: float
+    percentage: float
+
+
+@dataclass
+class LatencyBreakdown:
+    preprocess_ms: float
+    timm_forward_ms: float
+    clip_forward_ms: float
+    gradcam_ms: float
+    total_ms: float
+
+
+@dataclass
+class ClassificationResult:
+    device: str
+    backbone_id: str
+    clip_model_id: str
+    domain_mode: str
+    image_width: int
+    image_height: int
+    input_mode: str
+    clip_top5: List[RankedPrediction]
+    timm_top5: List[RankedPrediction]
+    clip_entropy_norm: float
+    timm_entropy_norm: float
+    is_uncertain: bool
+    uncertainty_reason: Optional[str]
+    primary_label: str
+    primary_confidence: float
+    primary_source: str
+    reference_image_path: Optional[str]
+    latency: LatencyBreakdown
+    gradcam_error: Optional[str] = None
+
+    def to_json_dict(self) -> Dict[str, object]:
+        return asdict(self)
+
+
+def get_best_device() -> str:
+    import torch
+
+    if torch.cuda.is_available():
+        return "cuda"
+    if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+def device_label(device: str) -> str:
+    import torch
+
+    if device == "cuda":
+        return f"CUDA ({torch.cuda.get_device_name(0)})"
+    if device == "mps":
+        return "Apple Silicon MPS"
+    return "CPU (PyTorch)"
+
+
+def normalize_to_rgb(image: Image.Image) -> Tuple[Image.Image, str]:
+    """Fix EXIF orientation and safely convert RGBA, CMYK, palette, or grayscale to RGB."""
+    original_mode = image.mode
+    img = ImageOps.exif_transpose(image)
+    if img.mode in ("RGBA", "LA"):
+        bg = Image.new("RGB", img.size, (12, 16, 22))
+        alpha = img.split()[-1]
+        bg.paste(img.convert("RGB"), mask=alpha)
+        return bg, original_mode
+    if img.mode != "RGB":
+        return img.convert("RGB"), original_mode
+    return img, original_mode
+
+
+def preprocess_for_timm(rgb: Image.Image, input_size: int = 384):
+    """Aspect-ratio-preserving bicubic resize + center crop + ImageNet normalization."""
+    import torch
+    from torchvision import transforms
+
+    resize_short = int(round(input_size / 0.875))
+    tf = transforms.Compose(
+        [
+            transforms.Resize(resize_short, interpolation=transforms.InterpolationMode.BICUBIC),
+            transforms.CenterCrop(input_size),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+        ]
+    )
+    tensor = tf(rgb).unsqueeze(0)
+    # Visual RGB copy matching the exact cropped tensor geometry for Grad-CAM blending.
+    vis_tf = transforms.Compose(
+        [
+            transforms.Resize(resize_short, interpolation=transforms.InterpolationMode.BICUBIC),
+            transforms.CenterCrop(input_size),
+        ]
+    )
+    cropped_rgb = np.asarray(vis_tf(rgb), dtype=np.float32) / 255.0
+    return tensor.to(dtype=torch.float32), cropped_rgb
+
+
+def normalized_entropy(probs: Sequence[float]) -> float:
+    k = len(probs)
+    if k <= 1:
+        return 0.0
+    ent = -sum(p * math.log(max(p, 1e-12)) for p in probs if p > 0.0)
+    return float(min(1.0, max(0.0, ent / math.log(k))))
+
+
+def find_reference_image(label: str) -> Optional[Path]:
+    """Return a real dataset image matching the label, or None if not in repo dataset."""
+    rel = REFERENCE_MAP.get(label.lower().strip())
+    if not rel:
+        return None
+    class_preview = PROJECT_ROOT / "samples" / "classes" / f"{rel}.jpg"
+    if class_preview.exists():
+        return class_preview
+    folder = RAW_DATASET_DIR / rel
+    if not folder.exists():
+        return None
+    for p in sorted(folder.iterdir()):
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
+            return p
+    return None
+
+
+def _pick_cam_target_layer(model) -> object:
+    """Select the final spatial convolutional stage for timm ConvNeXt / EfficientNetV2."""
+    if hasattr(model, "stages") and len(model.stages) > 0:
+        last_stage = model.stages[-1]
+        if hasattr(last_stage, "blocks") and len(last_stage.blocks) > 0:
+            last_block = last_stage.blocks[-1]
+            if hasattr(last_block, "conv_dw"):
+                return last_block.conv_dw
+            return last_block
+        return last_stage
+    if hasattr(model, "conv_head"):
+        return model.conv_head
+    if hasattr(model, "blocks") and len(model.blocks) > 0:
+        return model.blocks[-1]
+    raise ValueError(f"Could not locate Grad-CAM target layer for {type(model).__name__}.")
+
+
+def load_timm_bundle(model_name: str, device: str):
+    import timm
+
+    model = timm.create_model(model_name, pretrained=True)
+    model.eval()
+    model.to(device)
+    data_cfg = timm.data.resolve_model_data_config(model)
+    cfg_labels = getattr(model, "pretrained_cfg", {}).get("label_names")
+    if cfg_labels:
+        labels = list(cfg_labels)
+    else:
+        from timm.data import ImageNetInfo
+
+        info = ImageNetInfo()
+        labels = [info.index_to_description(i) for i in range(model.num_classes)]
+    return model, labels, data_cfg
+
+
+def load_openclip_bundle(
+    model_name: str = DEFAULT_OPENCLIP_MODEL,
+    pretrained: str = DEFAULT_OPENCLIP_PRETRAINED,
+    device: str = "cpu",
+):
+    import open_clip
+
+    model, _, preprocess = open_clip.create_model_and_transforms(model_name, pretrained=pretrained)
+    model.eval()
+    model.to(device)
+    tokenizer = open_clip.get_tokenizer(model_name)
+    return model, preprocess, tokenizer
+
+
+def run_gradcam(
+    model,
+    input_tensor,
+    cropped_rgb: np.ndarray,
+    target_class_idx: int,
+    colormap_name: str = "Viridis",
+    alpha: float = 0.45,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute true Grad-CAM activation map and overlay on the cropped RGB image."""
+    from pytorch_grad_cam import GradCAM
+    from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
+
+    target_layer = _pick_cam_target_layer(model)
+    with GradCAM(model=model, target_layers=[target_layer]) as cam:
+        grayscale_cam = cam(
+            input_tensor=input_tensor,
+            targets=[ClassifierOutputTarget(int(target_class_idx))],
+        )[0]
+
+    gray_u8 = np.uint8(np.clip(grayscale_cam * 255.0, 0, 255))
+    cmap = COLORMAPS.get(colormap_name, cv2.COLORMAP_VIRIDIS)
+    heat_bgr = cv2.applyColorMap(gray_u8, cmap)
+    heat_rgb = cv2.cvtColor(heat_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+    blended = np.clip((1.0 - alpha) * cropped_rgb + alpha * heat_rgb, 0.0, 1.0)
+    return (blended * 255.0).astype(np.uint8), (cropped_rgb * 255.0).astype(np.uint8)
+
+
+def classify_image(
+    image: Image.Image,
+    timm_bundle,
+    clip_bundle,
+    backbone_id: str,
+    input_size: int,
+    domain_mode: str,
+    custom_labels: Sequence[str],
+    device: str,
+    enable_gradcam: bool = True,
+    colormap_name: str = "Viridis",
+    cam_alpha: float = 0.45,
+) -> Tuple[ClassificationResult, Optional[np.ndarray], np.ndarray]:
+    """Run both timm ImageNet-1K and OpenCLIP zero-shot classification with real Grad-CAM."""
+    import torch
+
+    t_total0 = time.perf_counter()
+
+    # 1. Robust preprocessing
+    t0 = time.perf_counter()
+    rgb, input_mode = normalize_to_rgb(image)
+    timm_tensor, cropped_rgb = preprocess_for_timm(rgb, input_size=input_size)
+    timm_tensor = timm_tensor.to(device)
+    preprocess_ms = (time.perf_counter() - t0) * 1000.0
+
+    # 2. timm ConvNeXt / EfficientNetV2 forward pass (ImageNet-1K softmax)
+    timm_model, timm_labels, _ = timm_bundle
+    t1 = time.perf_counter()
+    with torch.no_grad():
+        logits = timm_model(timm_tensor)
+        probs = torch.softmax(logits[0], dim=-1).cpu().numpy()
+    timm_forward_ms = (time.perf_counter() - t1) * 1000.0
+
+    top_idx = np.argsort(probs)[::-1][:5]
+    timm_top5 = [
+        RankedPrediction(
+            label=timm_labels[int(i)].split(",")[0].strip(),
+            probability=round(float(probs[int(i)]), 4),
+            percentage=round(float(probs[int(i)]) * 100.0, 2),
+        )
+        for i in top_idx
+    ]
+    timm_ent = normalized_entropy(probs.tolist())
+
+    # 3. OpenCLIP zero-shot forward pass (handles Mango, tropical fruits, roads, crops, custom!)
+    clip_model, clip_preprocess, clip_tokenizer = clip_bundle
+    base_labels = list(DOMAIN_LABELS.get(domain_mode, DOMAIN_LABELS["All Domains (Auto)"]))
+    extra = [c.strip() for c in custom_labels if c.strip()]
+    candidate_labels = list(dict.fromkeys(extra + base_labels)) if extra else base_labels
+    prompts = [f"a crisp photograph of a {lbl}" if " " not in lbl else f"a photograph of {lbl}" for lbl in candidate_labels]
+
+    t2 = time.perf_counter()
+    clip_img = clip_preprocess(rgb).unsqueeze(0).to(device)
+    clip_txt = clip_tokenizer(prompts).to(device)
+    with torch.no_grad():
+        img_feat = clip_model.encode_image(clip_img)
+        txt_feat = clip_model.encode_text(clip_txt)
+        img_feat = img_feat / img_feat.norm(dim=-1, keepdim=True)
+        txt_feat = txt_feat / txt_feat.norm(dim=-1, keepdim=True)
+        logit_scale = clip_model.logit_scale.exp().clamp(max=100.0)
+        clip_probs = (logit_scale * img_feat @ txt_feat.T).softmax(dim=-1)[0].cpu().numpy()
+    clip_forward_ms = (time.perf_counter() - t2) * 1000.0
+
+    c_idx = np.argsort(clip_probs)[::-1][:5]
+    clip_top5 = [
+        RankedPrediction(
+            label=candidate_labels[int(i)],
+            probability=round(float(clip_probs[int(i)]), 4),
+            percentage=round(float(clip_probs[int(i)]) * 100.0, 2),
+        )
+        for i in c_idx
+    ]
+    clip_ent = normalized_entropy(clip_probs.tolist())
+
+    # 4. Real Grad-CAM on the top ImageNet-1K class from timm backbone
+    gradcam_overlay: Optional[np.ndarray] = None
+    gradcam_error: Optional[str] = None
+    gradcam_ms = 0.0
+    cropped_u8 = (cropped_rgb * 255.0).astype(np.uint8)
+    if enable_gradcam:
+        t3 = time.perf_counter()
+        try:
+            gradcam_overlay, cropped_u8 = run_gradcam(
+                model=timm_model,
+                input_tensor=timm_tensor,
+                cropped_rgb=cropped_rgb,
+                target_class_idx=int(top_idx[0]),
+                colormap_name=colormap_name,
+                alpha=cam_alpha,
+            )
+        except Exception as exc:  # Surface error transparently to UI
+            gradcam_error = f"{type(exc).__name__}: {exc}"
+        gradcam_ms = (time.perf_counter() - t3) * 1000.0
+
+    # Primary prediction comes from OpenCLIP zero-shot (covers Mango, roads, crops, custom prompts)
+    primary = clip_top5[0]
+    is_uncertain = primary.probability < 0.60
+    uncertainty_reason = (
+        f"Top zero-shot score is {primary.percentage:.1f}% (< 60% threshold); inspect alternatives and Grad-CAM."
+        if is_uncertain
+        else None
+    )
+    ref_path = find_reference_image(primary.label)
+    total_ms = (time.perf_counter() - t_total0) * 1000.0
+
+    result = ClassificationResult(
+        device=device_label(device),
+        backbone_id=backbone_id,
+        clip_model_id=f"{DEFAULT_OPENCLIP_MODEL}/{DEFAULT_OPENCLIP_PRETRAINED}",
+        domain_mode=domain_mode,
+        image_width=rgb.width,
+        image_height=rgb.height,
+        input_mode=input_mode,
+        clip_top5=clip_top5,
+        timm_top5=timm_top5,
+        clip_entropy_norm=round(clip_ent, 4),
+        timm_entropy_norm=round(timm_ent, 4),
+        is_uncertain=is_uncertain,
+        uncertainty_reason=uncertainty_reason,
+        primary_label=primary.label,
+        primary_confidence=primary.probability,
+        primary_source="OpenCLIP Zero-Shot (softmax over candidate labels)",
+        reference_image_path=str(ref_path.relative_to(PROJECT_ROOT)) if ref_path else None,
+        latency=LatencyBreakdown(
+            preprocess_ms=round(preprocess_ms, 1),
+            timm_forward_ms=round(timm_forward_ms, 1),
+            clip_forward_ms=round(clip_forward_ms, 1),
+            gradcam_ms=round(gradcam_ms, 1),
+            total_ms=round(total_ms, 1),
+        ),
+        gradcam_error=gradcam_error,
+    )
+    return result, gradcam_overlay, cropped_u8

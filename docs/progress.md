@@ -120,3 +120,18 @@ Branch: `rebuild/phase-1-truth` (continues from `b22b3760`; user directed comple
 - Retained `src/preprocessing.py` and `tests/test_preprocessing.py` because `src/prediction.py`, `src/category_detection.py`, `src/model_training.py`, and `src/evaluation.py` import preprocessing helpers directly.
 - Added `.ruff_cache/` to `.gitignore`; updated `pyproject.toml`, `.github/workflows/ci.yml`, `README.md`, and `docs/ARCHITECTURE.md`.
 - Verified after cleanup: `NO_STRAY_REFS`, `.venv/bin/ruff check src scripts tests` → `All checks passed!`, `.venv/bin/pytest -v tests/` → `39 passed in 4.05s`, `node --test tests/calibration.test.mjs` → `2 pass, 0 fail`, `next build --webpack` → `3/3` static routes (`/` and `/_not-found`), `tsc --noEmit` exit `0`.
+
+---
+
+## Pure Python + Streamlit Pivot (User-requested)
+- Removed `web/` (Next.js/TypeScript app; preserved in Git history at `512e858d`) after moving `shortcut_baselines.json` to `data/shortcut_baselines.json` and the 19 real class reference previews to `samples/classes/`.
+- Added `engine.py` (`timm` ConvNeXt-Base/Small/EfficientNetV2-S + `open_clip` `ViT-B-32` `laion2b_s34b_b79k` + `pytorch_grad_cam` + EXIF/RGBA/CMYK→RGB + bicubic center-crop + ImageNet normalization + entropy/uncertainty + per-stage latency), `styles.py` (custom dark obsidian glassmorphism CSS), `app.py` (Streamlit UI with multi-upload, webcam, 1-click sample gallery, Grad-CAM visualizer, dataset audit tab, and JSON report download), and 5 real sample photos under `samples/`.
+- Updated `requirements.txt`, `pyproject.toml`, `.github/workflows/ci.yml`, `scripts/shortcut_baselines.py`, and `README.md` for Streamlit Community Cloud deployment.
+- Real MPS smoke test (`engine.py` on `Device: mps`, `convnext_base.fb_in22k_ft_in1k_384` + `ViT-B-32/laion2b_s34b_b79k`):
+  - `mango.jpg` → OpenCLIP `mango (68.1%)`, timm `pomegranate (39.7%)`, Grad-CAM `(384, 384, 3)`, `cam_err=None`, `71859ms` (cold MPS compile)
+  - `apple.jpg` → OpenCLIP `apple (98.0%)`, timm `Granny Smith (83.3%)`, `cam_err=None`, `1990ms`
+  - `pothole.jpg` → OpenCLIP `normal clean paved road (97.3%)`, timm `mountain bike (11.4%)`, `cam_err=None`, `2877ms`
+  - `diseased_crop.jpg` → OpenCLIP `diseased plant leaf with spots or blight (97.1%)`, timm `buckeye (12.7%)`, `cam_err=None`, `2820ms`
+  - `dog.jpg` → OpenCLIP `dog (99.7%)`, timm `American Staffordshire terrier (51.0%)`, `cam_err=None`, `2813ms`
+- `.venv/bin/ruff check app.py engine.py styles.py src scripts tests` → `All checks passed!`
+- `.venv/bin/pytest -v tests/` → `39 passed in 73.44s`
