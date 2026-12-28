@@ -35,20 +35,20 @@ Open **http://localhost:8501** in your browser. Weights download once on first r
 - `styles.py` — Custom dark obsidian CSS (`#0A0D12`, frosted glass cards, cyan/emerald/indigo progress bars).
 - `samples/` — 5 sample test images plus 19 real reference previews (`samples/classes/`).
 - `data/` — `manifest.csv` (`10,499` images, leak-free global per-domain group splits), `manifest_summary.json`, and `shortcut_baselines.json`.
-- `models/classifiers/*.npz` — **real trained, temperature-scaled linear probes** (`router`, `animals`, `crops`, `fruits`, `roads`, `95 KB` total) trained via `scripts/train_probes.py` on frozen `OpenCLIP ViT-B-32` embeddings (`data/trained_model_metrics.json`).
-- `src/`, `scripts/`, `configs/`, `tests/` — Manifest builder, shortcut baseline evaluator, probe trainer (`scripts/train_probes.py`), calibration/abstention helpers, preprocessing utilities, ONNX export, and pytest suite.
+- `models/classifiers/*.npz` — **winning calibrated models** (`router`, `animals` `fusion_linear`, `crops` `clip_mlp`, `fruits` `clip_linear`, `roads` `fusion_mlp`, `~2.0 MB` total) selected by validation macro-F1 across 5 candidate architectures via `scripts/train_proper.py` ([data/model_comparison.json](data/model_comparison.json), [data/trained_model_metrics.json](data/trained_model_metrics.json)).
+- `src/`, `scripts/`, `configs/`, `tests/` — Manifest builder, shortcut baseline evaluator, 5-model trainer (`scripts/train_proper.py`), calibration/abstention helpers, preprocessing utilities, ONNX export, and pytest suite.
 
 ## Trained Model Results (Held-Out Group Test Splits)
 
-| Domain | Test Accuracy (95% CI) | Macro F1 | ECE (Raw → Calibrated) | Best Shortcut |
-|---|---:|---:|---:|---:|
-| Router (4 domains) | **100.0%** (100.0–100.0%) | 100.0% | 0.0591 → 0.0001 | — |
-| Animals (10 classes) | **98.4%** (97.3–99.2%) | 98.4% | 0.3509 → 0.0095 | 23.1% (size) |
-| Fruits (4 classes) | **100.0%** (100.0–100.0%) | 100.0% | 0.0265 → 0.0016 | 75.4% (RGB) |
-| Crops (2 classes) | **73.8%** (68.6–78.6%) | 71.5% | 0.0940 → 0.0767 | **71.0% (RGB)** |
-| Roads (3 classes) | **65.5%** (59.1–72.3%) | 65.3% | 0.0490 → 0.0417 | **64.6% (metadata)** |
+| Domain | Winning Model (val F1) | Test Accuracy (95% CI) | Macro F1 | ECE (Raw → Calibrated) | Best Shortcut |
+|---|---|---:|---:|---:|---:|
+| Router (4 domains) | `clip_linear` | **100.0%** | 100.0% | 0.1054 → 0.0009 | — |
+| Animals (10 classes) | `fusion_linear` | **98.8%** (98.0–99.6%) | 98.8% | 0.0962 → 0.0067 | 23.1% (size) |
+| Fruits (4 classes) | `clip_linear` | **100.0%** (100.0–100.0%) | 100.0% | 0.0269 → 0.0016 | 75.4% (RGB) |
+| Crops (2 classes) | `clip_mlp` | **72.1%** (67.2–77.2%) | 68.9% | 0.1609 → 0.1420 | **71.0% (RGB)** |
+| Roads (3 classes) | `fusion_mlp` | **68.2%** (61.8–74.6%) | 68.0% | 0.0476 → 0.0352 | **64.6% (metadata)** |
 
-Reproduce training anytime with `.venv/bin/python scripts/train_probes.py`. See [docs/MODEL_CARD.md](docs/MODEL_CARD.md) for Roads leave-one-country-out evaluation (`11.3%` on Norway to `70.3%` on China_Drone).
+Reproduce the full 5-model benchmark anytime with `.venv/bin/python scripts/train_proper.py`. See [docs/MODEL_CARD.md](docs/MODEL_CARD.md) for all 5 architectures per domain, Crops shared-species control (`68.3%`), and Roads leave-one-country-out evaluation (`16.8%` India to `62.2%` China_Drone).
 
 ## Limitations
 

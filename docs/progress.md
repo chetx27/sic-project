@@ -147,3 +147,15 @@ Branch: `rebuild/phase-1-truth` (continues from `b22b3760`; user directed comple
   - `crops`: `73.8%` (68.6–78.6%), macro F1 `71.5%`, ECE `0.0940 → 0.0767` (vs `71.0%` RGB shortcut)
   - `roads`: `65.5%` (59.1–72.3%), macro F1 `65.3%`, ECE `0.0490 → 0.0417` (vs `64.6%` metadata shortcut); LOCO ranges from `11.3%` (`Norway`) to `70.3%` (`China_Drone`)
 - Wired live trained probes + OOD cosine distance check + honest shortcut warnings into `engine.py` and `app.py` (including full results & LOCO tables in the Audit tab). Updated `docs/MODEL_CARD.md` and `README.md`.
+
+---
+
+## 5-Model Comparative Training & Balanced Studio UI
+- Added `scripts/train_proper.py`: extracted `ConvNeXt-Base` (`224×224`, 1024-d, `515.0s` on MPS) alongside cached `OpenCLIP ViT-B-32` (`512-d`), built L2-normalized `1536-d` fusion embeddings, trained & compared 5 candidates per domain (`clip_linear`, `clip_mlp`, `convnext_linear`, `fusion_linear`, `fusion_mlp` with class-balanced weighting, AdamW + CosineAnnealingLR + label smoothing 0.05 + early stopping), selected winners strictly by validation macro-F1, and temperature-scaled on validation logits (`data/trained_model_metrics.json`, `data/model_comparison.json`).
+  - `animals`: winner `fusion_linear` — test `98.8%` (98.0–99.6%), ECE `0.0962 → 0.0067`
+  - `fruits`: winner `clip_linear` — test `100.0%`, ECE `0.0269 → 0.0016`
+  - `crops`: winner `clip_mlp` — test `72.1%` (67.2–77.2%), ECE `0.1609 → 0.1420`; shared-species-only control `68.3%`
+  - `roads`: winner `fusion_mlp` — test `68.2%` (61.8–74.6%), ECE `0.0476 → 0.0352`; LOCO ranges `16.8%` (`India`) to `62.2%` (`China_Drone`)
+  - `router`: `clip_linear` — test `100.0%`, ECE `0.1054 → 0.0009`
+- Verified all 5 saved artifacts (`animals.npz` 114K, `crops.npz` 487K, `fruits.npz` 18K, `roads.npz` 1.4M, `router.npz` 18K) live through `engine.py` on all 5 `samples/*.jpg`.
+- Balanced studio UI in `styles.py` & `app.py`: frosted dark obsidian gallery cards, calm spacing, visible Verdict card + matched reference photo + latency grid + inline Evidence Assistant + 5-model benchmark table in Model Audit.

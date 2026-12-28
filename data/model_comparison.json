@@ -1,0 +1,439 @@
+{
+  "schema_version": "2.0",
+  "manifest_sha256": "931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa",
+  "seed": 42,
+  "domains": {
+    "animals": {
+      "clip_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 0.05,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.3,
+        "val_macro_f1": 0.9907,
+        "test_accuracy": 0.984,
+        "test_accuracy_ci95": [
+          0.9733,
+          0.992
+        ],
+        "test_macro_f1": 0.984,
+        "ece_raw": 0.5027,
+        "ece_calibrated": 0.0256,
+        "nll_raw": 0.7689,
+        "nll_calibrated": 0.0785,
+        "brier": 0.0306
+      },
+      "clip_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 2,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 0.6,
+        "val_macro_f1": 0.9907,
+        "test_accuracy": 0.9853,
+        "test_accuracy_ci95": [
+          0.976,
+          0.9933
+        ],
+        "test_macro_f1": 0.9854,
+        "ece_raw": 0.043,
+        "ece_calibrated": 0.0074,
+        "nll_raw": 0.0913,
+        "nll_calibrated": 0.0567,
+        "brier": 0.0236
+      },
+      "convnext_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 5.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.65,
+        "val_macro_f1": 0.9933,
+        "test_accuracy": 0.9867,
+        "test_accuracy_ci95": [
+          0.9773,
+          0.9947
+        ],
+        "test_macro_f1": 0.9869,
+        "ece_raw": 0.0196,
+        "ece_calibrated": 0.0057,
+        "nll_raw": 0.0574,
+        "nll_calibrated": 0.0445,
+        "brier": 0.0197
+      },
+      "fusion_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 0.5,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.4,
+        "val_macro_f1": 0.9947,
+        "test_accuracy": 0.988,
+        "test_accuracy_ci95": [
+          0.98,
+          0.996
+        ],
+        "test_macro_f1": 0.988,
+        "ece_raw": 0.0962,
+        "ece_calibrated": 0.0067,
+        "nll_raw": 0.1399,
+        "nll_calibrated": 0.0463,
+        "brier": 0.0187
+      },
+      "fusion_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 3,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 0.65,
+        "val_macro_f1": 0.9947,
+        "test_accuracy": 0.9933,
+        "test_accuracy_ci95": [
+          0.9867,
+          0.9987
+        ],
+        "test_macro_f1": 0.9933,
+        "ece_raw": 0.0385,
+        "ece_calibrated": 0.0043,
+        "nll_raw": 0.0696,
+        "nll_calibrated": 0.0398,
+        "brier": 0.0139
+      }
+    },
+    "crops": {
+      "clip_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 10.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 1.1,
+        "val_macro_f1": 0.847,
+        "test_accuracy": 0.7379,
+        "test_accuracy_ci95": [
+          0.6862,
+          0.7862
+        ],
+        "test_macro_f1": 0.7152,
+        "ece_raw": 0.0935,
+        "ece_calibrated": 0.0851,
+        "nll_raw": 0.5192,
+        "nll_calibrated": 0.5062,
+        "brier": 0.3489
+      },
+      "clip_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 11,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 1.15,
+        "val_macro_f1": 0.8905,
+        "test_accuracy": 0.7207,
+        "test_accuracy_ci95": [
+          0.6723,
+          0.7724
+        ],
+        "test_macro_f1": 0.6887,
+        "ece_raw": 0.1609,
+        "ece_calibrated": 0.142,
+        "nll_raw": 0.7056,
+        "nll_calibrated": 0.6539,
+        "brier": 0.4056
+      },
+      "convnext_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 2.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.7,
+        "val_macro_f1": 0.8723,
+        "test_accuracy": 0.6793,
+        "test_accuracy_ci95": [
+          0.6276,
+          0.7345
+        ],
+        "test_macro_f1": 0.6492,
+        "ece_raw": 0.1269,
+        "ece_calibrated": 0.167,
+        "nll_raw": 0.5949,
+        "nll_calibrated": 0.6967,
+        "brier": 0.4376
+      },
+      "fusion_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 5.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.8,
+        "val_macro_f1": 0.8896,
+        "test_accuracy": 0.7,
+        "test_accuracy_ci95": [
+          0.6517,
+          0.7518
+        ],
+        "test_macro_f1": 0.6703,
+        "ece_raw": 0.1189,
+        "ece_calibrated": 0.142,
+        "nll_raw": 0.5809,
+        "nll_calibrated": 0.6392,
+        "brier": 0.4109
+      },
+      "fusion_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 7,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 1.2,
+        "val_macro_f1": 0.8853,
+        "test_accuracy": 0.5931,
+        "test_accuracy_ci95": [
+          0.5379,
+          0.6483
+        ],
+        "test_macro_f1": 0.5021,
+        "ece_raw": 0.2984,
+        "ece_calibrated": 0.2736,
+        "nll_raw": 1.0138,
+        "nll_calibrated": 0.895,
+        "brier": 0.5844
+      }
+    },
+    "fruits": {
+      "clip_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 10.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.3,
+        "val_macro_f1": 1.0,
+        "test_accuracy": 1.0,
+        "test_accuracy_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_macro_f1": 1.0,
+        "ece_raw": 0.0269,
+        "ece_calibrated": 0.0016,
+        "nll_raw": 0.0286,
+        "nll_calibrated": 0.0018,
+        "brier": 0.0008
+      },
+      "clip_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 3,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 0.3,
+        "val_macro_f1": 1.0,
+        "test_accuracy": 0.9966,
+        "test_accuracy_ci95": [
+          0.9899,
+          1.0
+        ],
+        "test_macro_f1": 0.9965,
+        "ece_raw": 0.0389,
+        "ece_calibrated": 0.0025,
+        "nll_raw": 0.0443,
+        "nll_calibrated": 0.0067,
+        "brier": 0.0048
+      },
+      "convnext_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 0.05,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.3,
+        "val_macro_f1": 1.0,
+        "test_accuracy": 0.9966,
+        "test_accuracy_ci95": [
+          0.9899,
+          1.0
+        ],
+        "test_macro_f1": 0.9967,
+        "ece_raw": 0.3188,
+        "ece_calibrated": 0.0287,
+        "nll_raw": 0.4045,
+        "nll_calibrated": 0.0385,
+        "brier": 0.0125
+      },
+      "fusion_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 0.2,
+          "class_weight": "balanced"
+        },
+        "temperature": 0.3,
+        "val_macro_f1": 1.0,
+        "test_accuracy": 1.0,
+        "test_accuracy_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_macro_f1": 1.0,
+        "ece_raw": 0.1829,
+        "ece_calibrated": 0.0089,
+        "nll_raw": 0.2105,
+        "nll_calibrated": 0.0099,
+        "brier": 0.003
+      },
+      "fusion_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 1,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 0.3,
+        "val_macro_f1": 1.0,
+        "test_accuracy": 1.0,
+        "test_accuracy_ci95": [
+          1.0,
+          1.0
+        ],
+        "test_macro_f1": 1.0,
+        "ece_raw": 0.0334,
+        "ece_calibrated": 0.0,
+        "nll_raw": 0.0342,
+        "nll_calibrated": 0.0,
+        "brier": 0.0
+      }
+    },
+    "roads": {
+      "clip_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 5.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 1.1,
+        "val_macro_f1": 0.6038,
+        "test_accuracy": 0.6636,
+        "test_accuracy_ci95": [
+          0.6,
+          0.7274
+        ],
+        "test_macro_f1": 0.6606,
+        "ece_raw": 0.0835,
+        "ece_calibrated": 0.0432,
+        "nll_raw": 0.7866,
+        "nll_calibrated": 0.7846,
+        "brier": 0.4498
+      },
+      "clip_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 9,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 0.85,
+        "val_macro_f1": 0.6367,
+        "test_accuracy": 0.6818,
+        "test_accuracy_ci95": [
+          0.6227,
+          0.7455
+        ],
+        "test_macro_f1": 0.6794,
+        "ece_raw": 0.0621,
+        "ece_calibrated": 0.0469,
+        "nll_raw": 0.7503,
+        "nll_calibrated": 0.7498,
+        "brier": 0.436
+      },
+      "convnext_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 10.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 1.35,
+        "val_macro_f1": 0.6022,
+        "test_accuracy": 0.6364,
+        "test_accuracy_ci95": [
+          0.5773,
+          0.7047
+        ],
+        "test_macro_f1": 0.6276,
+        "ece_raw": 0.0683,
+        "ece_calibrated": 0.0836,
+        "nll_raw": 0.8079,
+        "nll_calibrated": 0.7981,
+        "brier": 0.4587
+      },
+      "fusion_linear": {
+        "kind": "linear",
+        "hyperparams": {
+          "C": 5.0,
+          "class_weight": "balanced"
+        },
+        "temperature": 1.1,
+        "val_macro_f1": 0.6307,
+        "test_accuracy": 0.6636,
+        "test_accuracy_ci95": [
+          0.6,
+          0.7273
+        ],
+        "test_macro_f1": 0.6591,
+        "ece_raw": 0.0958,
+        "ece_calibrated": 0.0847,
+        "nll_raw": 0.7719,
+        "nll_calibrated": 0.7702,
+        "brier": 0.4414
+      },
+      "fusion_mlp": {
+        "kind": "mlp",
+        "hyperparams": {
+          "hidden_dim": 256,
+          "best_epoch": 11,
+          "lr": 0.001,
+          "weight_decay": 0.02,
+          "label_smoothing": 0.05
+        },
+        "temperature": 1.2,
+        "val_macro_f1": 0.6456,
+        "test_accuracy": 0.6818,
+        "test_accuracy_ci95": [
+          0.6182,
+          0.7455
+        ],
+        "test_macro_f1": 0.6796,
+        "ece_raw": 0.0476,
+        "ece_calibrated": 0.0352,
+        "nll_raw": 0.7875,
+        "nll_calibrated": 0.7784,
+        "brier": 0.4485
+      }
+    }
+  }
+}

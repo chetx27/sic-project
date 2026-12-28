@@ -34,8 +34,8 @@ OPENCLIP_CHOICES: Dict[str, Tuple[str, str]] = {
 MODELS_DIR = PROJECT_ROOT / "models" / "classifiers"
 
 SHORTCUT_WARNINGS: Dict[str, str] = {
-    "roads": "Caution: trained test accuracy (65.5%) barely beats country metadata alone (64.6%); LOCO drops to 11.3% on Norway.",
-    "crops": "Caution: trained test accuracy (73.8%) barely beats mean RGB alone (71.0%); PlantVillage uses lab backgrounds.",
+    "roads": "Caution: winning fusion_mlp test accuracy (68.2%) barely beats country metadata alone (64.6%); LOCO drops to 16.8–20.8% on unseen countries.",
+    "crops": "Caution: winning clip_mlp test accuracy (72.1%; 68.3% on shared species) barely beats mean RGB alone (71.0%); PlantVillage uses lab backgrounds.",
     "fruits": "Note: 75.2% of training images are 100×100 cut-outs; real-world phone-photo accuracy is not yet measured.",
     "animals": "Note: per-image licences in Animals-10 remain unverified.",
 }
@@ -289,29 +289,49 @@ def load_timm_bundle(model_name: str, device: str):
 
 
 def load_trained_probes() -> Dict[str, Dict[str, object]]:
-    """Load portable calibrated linear-probe weights from models/classifiers/*.npz."""
+    """Load portable calibrated linear/MLP heads from models/classifiers/*.npz."""
     probes: Dict[str, Dict[str, object]] = {}
     if not MODELS_DIR.exists():
         return probes
     for npz_path in sorted(MODELS_DIR.glob("*.npz")):
         data = np.load(npz_path, allow_pickle=True)
-        probes[npz_path.stem] = {
-            "coef": data["coef"].astype(np.float32),
-            "intercept": data["intercept"].astype(np.float32),
+        kind = str(data["model_kind"].tolist()) if "model_kind" in data else "linear"
+        fmode = str(data["feature_mode"].tolist()) if "feature_mode" in data else "clip"
+        entry: Dict[str, object] = {
+            "model_kind": kind,
+            "feature_mode": fmode,
             "classes": [str(c) for c in data["classes"].tolist()],
             "temperature": float(data["temperature"]),
             "centroids": data["centroids"].astype(np.float32),
             "ood_max_cos_dist": float(data["ood_max_cos_dist"]),
-            "backbone": str(data["backbone"].tolist()),
+            "backbone": str((data["clip_backbone"] if "clip_backbone" in data else data["backbone"]).tolist()),
+            "convnext_size": int(data["convnext_size"]) if "convnext_size" in data else 224,
         }
+        if kind == "mlp":
+            for k in ("w1", "b1", "ln_w", "ln_b", "w2", "b2"):
+                entry[k] = data[k].astype(np.float32)
+        else:
+            entry["coef"] = data["coef"].astype(np.float32)
+            entry["intercept"] = data["intercept"].astype(np.float32)
+        probes[npz_path.stem] = entry
     return probes
 
 
+def _gelu(x: np.ndarray) -> np.ndarray:
+    return 0.5 * x * (1.0 + np.tanh(np.sqrt(2.0 / np.pi) * (x + 0.044715 * (x**3))))
+
+
 def _score_probe(emb: np.ndarray, probe: Dict[str, object]) -> Tuple[List[RankedPrediction], float, bool]:
-    coef = probe["coef"]
-    intercept = probe["intercept"]
     temp = max(1e-4, float(probe["temperature"]))
-    logits = (emb @ coef.T + intercept) / temp
+    if probe.get("model_kind") == "mlp":
+        h = emb @ probe["w1"].T + probe["b1"]
+        mean = h.mean()
+        var = h.var()
+        h = ((h - mean) / np.sqrt(var + 1e-5)) * probe["ln_w"] + probe["ln_b"]
+        h = _gelu(h)
+        logits = (h @ probe["w2"].T + probe["b2"]) / temp
+    else:
+        logits = (emb @ probe["coef"].T + probe["intercept"]) / temp
     logits = logits - logits.max()
     exps = np.exp(logits)
     probs = exps / exps.sum()
@@ -329,6 +349,33 @@ def _score_probe(emb: np.ndarray, probe: Dict[str, object]) -> Tuple[List[Ranked
     min_dist = float(1.0 - float((emb @ centroids.T).max()))
     is_ood = min_dist > float(probe["ood_max_cos_dist"])
     return top5, round(min_dist, 4), is_ood
+
+
+def _extract_convnext_vec(timm_model, rgb: Image.Image, device: str, size: int = 224) -> np.ndarray:
+    """Extract L2-normalized spatial feature vector from the active ConvNeXt backbone."""
+    import torch
+    from torchvision import transforms
+
+    tf = transforms.Compose(
+        [
+            transforms.Resize(int(round(size / 0.875)), interpolation=transforms.InterpolationMode.BICUBIC),
+            transforms.CenterCrop(size),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+        ]
+    )
+    x = tf(rgb).unsqueeze(0).to(device)
+    with torch.no_grad():
+        if hasattr(timm_model, "forward_features"):
+            feat = timm_model.forward_features(x)
+            if hasattr(timm_model, "forward_head"):
+                feat = timm_model.forward_head(feat, pre_logits=True)
+            elif feat.ndim == 4:
+                feat = feat.mean(dim=(-2, -1))
+        else:
+            feat = timm_model(x)
+        feat = feat / feat.norm(dim=-1, keepdim=True)
+    return feat[0].cpu().numpy().astype(np.float32)
 
 
 def load_openclip_bundle(
@@ -486,7 +533,7 @@ def classify_image(
     ]
     clip_ent = normalized_entropy(clip_probs.tolist())
 
-    # 3b. Real calibrated linear-probe domain classifier (when ViT-B-32 embeddings match)
+    # 3b. Real calibrated winning domain model (CLIP / ConvNeXt / Fusion linear or MLP)
     trained_domain: Optional[str] = None
     trained_domain_prob: Optional[float] = None
     trained_ood_distance: Optional[float] = None
@@ -496,18 +543,39 @@ def classify_image(
     if trained_probes and "router" in trained_probes:
         router_backbone = str(trained_probes["router"]["backbone"])
         if clip_model_label.startswith(f"{router_backbone}/"):
-            emb_vec = img_feat[0].cpu().numpy().astype(np.float32)
-            r_top5, r_dist, r_ood = _score_probe(emb_vec, trained_probes["router"])
+            clip_vec = img_feat[0].cpu().numpy().astype(np.float32)
+            r_top5, r_dist, r_ood = _score_probe(clip_vec, trained_probes["router"])
             trained_domain = r_top5[0].label
             trained_domain_prob = r_top5[0].probability
             trained_ood_distance = r_dist
             trained_is_ood = r_ood
             if trained_domain in trained_probes:
-                d_top5, d_dist, d_ood = _score_probe(emb_vec, trained_probes[trained_domain])
-                trained_top5 = d_top5
-                trained_ood_distance = max(r_dist, d_dist)
-                trained_is_ood = bool(r_ood or d_ood)
-                trained_warning = SHORTCUT_WARNINGS.get(trained_domain)
+                d_probe = trained_probes[trained_domain]
+                fmode = str(d_probe.get("feature_mode", "clip"))
+                can_fuse = backbone_id.startswith("convnext_base")
+                if fmode == "clip":
+                    d_vec = clip_vec
+                elif fmode in ("convnext", "fusion") and can_fuse:
+                    cnx_vec = _extract_convnext_vec(
+                        timm_model, rgb, device, int(d_probe.get("convnext_size", 224))
+                    )
+                    if fmode == "convnext":
+                        d_vec = cnx_vec
+                    else:
+                        fused = np.concatenate([clip_vec, cnx_vec], axis=0)
+                        d_vec = fused / max(np.linalg.norm(fused), 1e-8)
+                else:
+                    d_vec = None
+                if d_vec is not None:
+                    d_top5, d_dist, d_ood = _score_probe(d_vec, d_probe)
+                    trained_top5 = d_top5
+                    trained_ood_distance = max(r_dist, d_dist)
+                    trained_is_ood = bool(r_ood or d_ood)
+                    trained_warning = SHORTCUT_WARNINGS.get(trained_domain)
+                else:
+                    trained_warning = (
+                        f"Winning {trained_domain} model uses {fmode} features; select ConvNeXt-Base to activate it."
+                    )
 
     # 4. Real Grad-CAM on the top ImageNet-1K class from timm backbone
     gradcam_overlay: Optional[np.ndarray] = None
@@ -530,11 +598,17 @@ def classify_image(
             gradcam_error = f"{type(exc).__name__}: {exc}"
         gradcam_ms = (time.perf_counter() - t3) * 1000.0
 
-    # Primary prediction comes from OpenCLIP zero-shot (covers Mango, roads, crops, custom prompts)
-    primary = clip_top5[0]
+    # Use calibrated domain model as primary when in-domain and no custom labels override it;
+    # otherwise fall back transparently to OpenCLIP zero-shot.
+    if trained_top5 and not trained_is_ood and not extra and (trained_domain_prob or 0.0) >= 0.70:
+        primary = trained_top5[0]
+        primary_src = f"Trained {trained_domain} model ({trained_probes[trained_domain]['feature_mode']} {trained_probes[trained_domain]['model_kind']})"
+    else:
+        primary = clip_top5[0]
+        primary_src = f"OpenCLIP Zero-Shot ({clip_model_label})"
     is_uncertain = primary.probability < 0.60
     uncertainty_reason = (
-        f"Top zero-shot score is {primary.percentage:.1f}% (< 60% threshold); inspect alternatives and Grad-CAM."
+        f"Top score is {primary.percentage:.1f}% (< 60% threshold); inspect alternatives and Grad-CAM."
         if is_uncertain
         else None
     )
@@ -557,7 +631,7 @@ def classify_image(
         uncertainty_reason=uncertainty_reason,
         primary_label=primary.label,
         primary_confidence=primary.probability,
-        primary_source="OpenCLIP Zero-Shot (softmax over candidate labels)",
+        primary_source=primary_src,
         reference_image_path=str(ref_path.relative_to(PROJECT_ROOT)) if ref_path else None,
         latency=LatencyBreakdown(
             preprocess_ms=round(preprocess_ms, 1),
