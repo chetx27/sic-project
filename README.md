@@ -27,10 +27,10 @@ Image classifiers are usually built for one task: a pothole detector cannot diag
 
 | Domain | Objective | Initial classes |
 |---|---|---|
-| 🛣️ **Roads** | Surface condition | Normal, pothole, crack |
-| 🌾 **Crops** | Plant health | Healthy, diseased (categories depend on dataset) |
-| 🍎 **Fruits** | Variety recognition | Apple, banana, mango, orange |
-| 🐾 **Animals** | Animal category | Depends on dataset |
+| **Roads** | Surface condition | Normal, pothole, crack |
+| **Crops** | Plant health | Healthy, diseased (categories depend on dataset) |
+| **Fruits** | Variety recognition | Apple, banana, mango, orange |
+| **Animals** | Animal category | Depends on dataset |
 
 ## Architecture
 
