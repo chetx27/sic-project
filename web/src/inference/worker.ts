@@ -199,9 +199,19 @@ async function runSiglipRoute(
 
 function classPromptFor(domain: DomainConfig, cls: string): string {
   const phrase = cls.replaceAll("_", " ").toLowerCase();
-  if (domain.key === "roads") return `a road surface with ${phrase}`;
-  if (domain.key === "crops") return `a ${phrase} plant leaf`;
-  return phrase;
+  if (domain.key === "roads") {
+    if (cls === "Cracks") return "a photo of cracks in an asphalt road";
+    if (cls === "Normal_Roads") return "a photo of a clean normal paved road with no damage";
+    if (cls === "Potholes") return "a photo of a pothole in an asphalt road";
+    return `a photo of a road with ${phrase}`;
+  }
+  if (domain.key === "crops") {
+    if (cls === "Diseased") return "a photo of a diseased plant leaf with spots, rust, or blight";
+    if (cls === "Healthy") return "a photo of a healthy green plant leaf";
+    return `a photo of a ${phrase} plant leaf`;
+  }
+  const article = /^[aeiou]/i.test(phrase) ? "an" : "a";
+  return `a photo of ${article} ${phrase}`;
 }
 
 async function runSiglipDomain(
@@ -225,8 +235,9 @@ async function runSiglipDomain(
     return prompt;
   });
 
+  // Use bare template "{}" because each prompt is already a complete literal sentence.
   const raw = (await pipe(rawImage, prompts, {
-    hypothesis_template: "This is a photo of {}",
+    hypothesis_template: "{}",
   })) as Array<{ label: string; score: number }>;
 
   const topK: PredictionItem[] = raw
@@ -352,12 +363,18 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       );
       if (isCancelled()) return post({ type: "cancelled", jobId });
 
+      // Always score the highest-ranked domain so the user sees its closest match
+      // even when routing flags the image as unsure or outside trained domains.
+      const topDomainKey = Object.keys(routing.scores)[0];
+      const domain = req.domains.find(
+        (d) => d.key === (routing.category !== "outside_domain" ? routing.category : topDomainKey)
+      );
       let domainOutput: ModelOutput | null = null;
-      if (routing.state === "accepted" || routing.state === "unsure") {
-        const domain = req.domains.find((d) => d.key === routing.category);
-        if (domain) {
-          post({ type: "progress", jobId, stage: `Scoring ${domain.label} labels (SigLIP-B/16)` });
-          domainOutput = await runSiglipDomain(rawImage, domain, req.preferWebGPU, jobId);
+      if (domain) {
+        post({ type: "progress", jobId, stage: `Scoring ${domain.label} labels (SigLIP-B/16)` });
+        domainOutput = await runSiglipDomain(rawImage, domain, req.preferWebGPU, jobId);
+        if (routing.state === "outside_domain" && domainOutput) {
+          domainOutput.note = `Closest ${domain.label} ranking (routing flagged outside trained domains).`;
         }
       }
       if (isCancelled()) return post({ type: "cancelled", jobId });

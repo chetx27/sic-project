@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ShortcutBaselinesSchema } from "@/domain/schemas";
 import type { PrintRecord } from "@/domain/types";
@@ -53,6 +53,7 @@ export interface SiteContext {
 
 export function SiteShell({ children }: { children: (ctx: SiteContext) => ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const cancelMapRef = useRef<Map<string, () => void>>(new Map());
   const hydratedRef = useRef(false);
@@ -179,7 +180,9 @@ export function SiteShell({ children }: { children: (ctx: SiteContext) => ReactN
       if (!files) return;
       const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
       if (list.length === 0) return;
-      for (const f of list) {
+      const lastIndex = list.length - 1;
+      for (let i = 0; i < list.length; i++) {
+        const f = list[i];
         const rec: PrintRecord = {
           id: `print-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           fileName: f.name || "pasted-image.png",
@@ -195,10 +198,21 @@ export function SiteShell({ children }: { children: (ctx: SiteContext) => ReactN
         };
         addPrint(rec, f);
         setSelectedIds([rec.id]);
+        // Redirect / scroll straight to the side-by-side classification stage
+        if (i === 0) {
+          if (pathname !== "/") {
+            router.push("/#stage");
+          } else {
+            document.getElementById("stage")?.scrollIntoView({ behavior: "smooth" });
+          }
+        }
         await runPrint(rec);
+        if (i === lastIndex && pathname === "/") {
+          document.getElementById("stage")?.scrollIntoView({ behavior: "smooth" });
+        }
       }
     },
-    [addPrint, runPrint, setSelectedIds]
+    [addPrint, pathname, router, runPrint, setSelectedIds]
   );
 
   useEffect(() => {

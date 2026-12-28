@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const AppSettingsSchema = z.object({
   theme: z.enum(["dark", "light", "system"]),
-  minSimilarity: z.number().min(0.01).max(0.95),
+  minSimilarity: z.number().min(0.001).max(0.95),
   minMargin: z.number().min(0).max(0.5),
   preferWebGPU: z.boolean(),
   autoRunDetr: z.boolean(),

@@ -36,8 +36,9 @@ function getDB(): ApertureDB {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: "dark",
-  minSimilarity: 0.2,
-  minMargin: 0.05,
+  // SigLIP uses raw sigmoid(logit + negative bias), so valid matches can start ~0.01+.
+  minSimilarity: 0.005,
+  minMargin: 0.001,
   preferWebGPU: true,
   autoRunDetr: true,
 };
@@ -155,7 +156,7 @@ export async function clearStoredPrints(): Promise<void> {
 export async function loadSettingsIDB(): Promise<AppSettings> {
   if (typeof window === "undefined") return DEFAULT_APP_SETTINGS;
   const db = getDB();
-  const row = await db.kv.get("settings");
+  const row = await db.kv.get("settings_v2");
   if (!row) return DEFAULT_APP_SETTINGS;
   const parsed = AppSettingsSchema.safeParse(row.value);
   return parsed.success ? parsed.data : DEFAULT_APP_SETTINGS;
@@ -164,7 +165,7 @@ export async function loadSettingsIDB(): Promise<AppSettings> {
 export async function saveSettingsIDB(settings: AppSettings): Promise<void> {
   const db = getDB();
   const validated = AppSettingsSchema.parse(settings);
-  await db.kv.put({ key: "settings", value: validated });
+  await db.kv.put({ key: "settings_v2", value: validated });
   if (typeof document !== "undefined") {
     if (validated.theme === "system") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", validated.theme);
