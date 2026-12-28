@@ -1,26 +1,40 @@
 # Model Card
 
-## Shipped / Currently Active Browser Models (Pretrained, Unevaluated on Repo Data)
+## Trained & Calibrated Domain Classifiers (`models/classifiers/*.npz`)
 
-| Model | Runtime | Task | Output scale | Repo evaluation |
-|---|---|---|---|---|
-| `Xenova/siglip-base-patch16-224` | Transformers.js (Web Worker, WebGPU/WASM) | Zero-shot domain routing + within-domain ranking | Independent sigmoid similarity (NOT probability) | Not evaluated yet |
-| `Xenova/vit-base-patch16-224` | Transformers.js (Web Worker, WebGPU/WASM) | ImageNet-1K classification (1,000 classes) | Uncalibrated softmax | Not evaluated yet |
-| `Xenova/detr-resnet-50` | Transformers.js (Web Worker, WebGPU/WASM) | COCO-80 object detection | Detector score (`threshold = 0.50`) | Not evaluated yet |
+Trained locally via `scripts/train_probes.py` on **Apple Silicon MPS** (`seed = 42`, `data/manifest.csv` `manifest_sha256`: `931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa`).
+Method: L2-regularized multinomial logistic regression on frozen **OpenCLIP `ViT-B-32` (`laion2b_s34b_b79k`)** `512`-dim image embeddings; `C` and post-hoc temperature scaling fitted strictly on **validation** data; evaluated once on held-out **test** data. Full JSON report: [data/trained_model_metrics.json](../data/trained_model_metrics.json).
 
-## Custom Domain Classifiers
+| Model | `C` | Temp `T` | Test Accuracy (95% CI) | Macro F1 | ECE (Raw → Calibrated) | Best Shortcut |
+|---|---:|---:|---:|---:|---:|---:|
+| `router.npz` (4 domains) | 0.1 | 0.300 | **100.0%** (100.0–100.0%) | 100.0% | 0.0591 → 0.0001 | — |
+| `animals.npz` (10 classes) | 0.1 | 0.300 | **98.4%** (97.3–99.2%) | 98.4% | 0.3509 → 0.0095 | 23.1% (size) |
+| `fruits.npz` (4 classes) | 10.0 | 0.300 | **100.0%** (100.0–100.0%) | 100.0% | 0.0265 → 0.0016 | 75.4% (RGB) |
+| `crops.npz` (2 classes) | 10.0 | 1.100 | **73.8%** (68.6–78.6%) | 71.5% | 0.0940 → 0.0767 | **71.0% (RGB)** |
+| `roads.npz` (3 classes) | 5.0 | 1.050 | **65.5%** (59.1–72.3%) | 65.3% | 0.0490 → 0.0417 | **64.6% (metadata)** |
 
-**None shipped.** `models/classifiers/*.keras` are 0-byte placeholders and `web/public/models/` is empty.
+### Roads Leave-One-Country-Out (Real Probe Evaluation)
 
-Reproducible training, calibration, abstention, CAM, and ONNX export code is ready in:
-- `configs/{roads,crops,fruits,animals}.json` (`mobilenet_v3_large`, `efficientnetv2_b0`, `siglip_linear_probe`)
-- `src/model_development.py`, `src/model_training.py`, `src/evaluation.py`
-- `src/calibration.py` (temperature scaling on validation logits, risk-coverage curve, bootstrap 95% CIs, abstention rule)
-- `src/explanations.py` (true GAP+linear CAM, progressive occlusion sensitivity, head-randomization sanity test)
-- `src/onnx_export.py` (dual-output ONNX export + parity check `<= 0.01`)
+| Held-out source | Accuracy | `n` | Classes present |
+|---|---:|---:|---|
+| `China_Drone` | 70.3% | 74 | Cracks, Potholes |
+| `China_MotorBike` | 59.7% | 77 | Cracks, Potholes |
+| `Czech` | 28.1% | 121 | Cracks, Normal_Roads, Potholes |
+| `India` | 24.4% | 475 | Cracks, Normal_Roads, Potholes |
+| `Japan` | 35.2% | 267 | Cracks, Normal_Roads, Potholes |
+| `Norway` | **11.3%** | 346 | Cracks, Normal_Roads, Potholes |
+| `United_States` | **18.6%** | 140 | Cracks, Potholes |
+
+## Pretrained Backbones Used in `app.py`
+
+| Model | Task | Scale |
+|---|---|---|
+| `OpenCLIP ViT-B-32` (`laion2b_s34b_b79k`) | Default embedding backbone for trained probes + zero-shot | Softmax over candidate labels |
+| `OpenCLIP ViT-B-16` / `ViT-L-14` | Optional zero-shot-only comparison in sidebar | Softmax over candidate labels |
+| `timm` `convnext_base.fb_in22k_ft_in1k_384` (also `convnext_small`, `tf_efficientnetv2_s`) | ImageNet-1K classification + real Grad-CAM attribution | ImageNet-1K softmax (separate scale; omits mango) |
 
 ## Honest Limitations
 
-- Zero-shot SigLIP similarities and ViT softmax probabilities are never averaged or compared across scales.
-- No field test metrics or calibrated ECE exist yet until GPU training runs execute on the grouped splits.
-- Outputs for roads and crops are not professional engineering or agronomic inspections.
+- **Roads (`65.5%`) and Crops (`73.8%`) barely beat trivial shortcuts (`64.6%` metadata, `71.0%` mean RGB)** and fail to generalize across held-out countries (`11.3%` on Norway). Do not use for real-world inspection or diagnosis.
+- **Fruits (`100.0%`)** reflects the committed dataset where `75.2%` are `100×100` cut-outs; held-out field phone photos (≥50/domain) are still needed.
+- **Animals-10** per-image rights remain unverified.

@@ -187,6 +187,13 @@ section[data-testid="stSidebar"] {
   transition: width 0.45s ease;
 }
 
+.progress-fill-trained {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B 0%, #F97316 100%);
+  transition: width 0.45s ease;
+}
+
 /* Latency metric grid */
 .metric-grid {
   display: grid;

@@ -22,13 +22,22 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 PROJECT_ROOT = Path(__file__).resolve().parent
 RAW_DATASET_DIR = PROJECT_ROOT / "dataset" / "raw"
 
-DEFAULT_OPENCLIP_MODEL = "ViT-B-16"
-DEFAULT_OPENCLIP_PRETRAINED = "laion2b_s34b_b88k"
+DEFAULT_OPENCLIP_MODEL = "ViT-B-32"
+DEFAULT_OPENCLIP_PRETRAINED = "laion2b_s34b_b79k"
 
 OPENCLIP_CHOICES: Dict[str, Tuple[str, str]] = {
-    "ViT-B-16 (laion2b, sharp — recommended)": ("ViT-B-16", "laion2b_s34b_b88k"),
-    "ViT-B-32 (laion2b, fastest)": ("ViT-B-32", "laion2b_s34b_b79k"),
-    "ViT-L-14 (datacomp, highest accuracy)": ("ViT-L-14", "datacomp_xl_s13b_b90k"),
+    "ViT-B-32 (trained probes + zero-shot, fastest)": ("ViT-B-32", "laion2b_s34b_b79k"),
+    "ViT-B-16 (zero-shot only, sharp)": ("ViT-B-16", "laion2b_s34b_b88k"),
+    "ViT-L-14 (zero-shot only, largest)": ("ViT-L-14", "datacomp_xl_s13b_b90k"),
+}
+
+MODELS_DIR = PROJECT_ROOT / "models" / "classifiers"
+
+SHORTCUT_WARNINGS: Dict[str, str] = {
+    "roads": "Caution: trained test accuracy (65.5%) barely beats country metadata alone (64.6%); LOCO drops to 11.3% on Norway.",
+    "crops": "Caution: trained test accuracy (73.8%) barely beats mean RGB alone (71.0%); PlantVillage uses lab backgrounds.",
+    "fruits": "Note: 75.2% of training images are 100×100 cut-outs; real-world phone-photo accuracy is not yet measured.",
+    "animals": "Note: per-image licences in Animals-10 remain unverified.",
 }
 
 CLIP_TEMPLATES: Tuple[str, ...] = (
@@ -147,6 +156,12 @@ class ClassificationResult:
     reference_image_path: Optional[str]
     latency: LatencyBreakdown
     gradcam_error: Optional[str] = None
+    trained_domain: Optional[str] = None
+    trained_domain_prob: Optional[float] = None
+    trained_ood_distance: Optional[float] = None
+    trained_is_ood: bool = False
+    trained_top5: Optional[List[RankedPrediction]] = None
+    trained_warning: Optional[str] = None
 
     def to_json_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -272,6 +287,49 @@ def load_timm_bundle(model_name: str, device: str):
     return model, labels, data_cfg
 
 
+def load_trained_probes() -> Dict[str, Dict[str, object]]:
+    """Load portable calibrated linear-probe weights from models/classifiers/*.npz."""
+    probes: Dict[str, Dict[str, object]] = {}
+    if not MODELS_DIR.exists():
+        return probes
+    for npz_path in sorted(MODELS_DIR.glob("*.npz")):
+        data = np.load(npz_path, allow_pickle=True)
+        probes[npz_path.stem] = {
+            "coef": data["coef"].astype(np.float32),
+            "intercept": data["intercept"].astype(np.float32),
+            "classes": [str(c) for c in data["classes"].tolist()],
+            "temperature": float(data["temperature"]),
+            "centroids": data["centroids"].astype(np.float32),
+            "ood_max_cos_dist": float(data["ood_max_cos_dist"]),
+            "backbone": str(data["backbone"].tolist()),
+        }
+    return probes
+
+
+def _score_probe(emb: np.ndarray, probe: Dict[str, object]) -> Tuple[List[RankedPrediction], float, bool]:
+    coef = probe["coef"]
+    intercept = probe["intercept"]
+    temp = max(1e-4, float(probe["temperature"]))
+    logits = (emb @ coef.T + intercept) / temp
+    logits = logits - logits.max()
+    exps = np.exp(logits)
+    probs = exps / exps.sum()
+    classes = probe["classes"]
+    order = np.argsort(probs)[::-1][:5]
+    top5 = [
+        RankedPrediction(
+            label=classes[int(i)],
+            probability=round(float(probs[int(i)]), 4),
+            percentage=round(float(probs[int(i)]) * 100.0, 2),
+        )
+        for i in order
+    ]
+    centroids = probe["centroids"]
+    min_dist = float(1.0 - float((emb @ centroids.T).max()))
+    is_ood = min_dist > float(probe["ood_max_cos_dist"])
+    return top5, round(min_dist, 4), is_ood
+
+
 def load_openclip_bundle(
     model_name: str = DEFAULT_OPENCLIP_MODEL,
     pretrained: str = DEFAULT_OPENCLIP_PRETRAINED,
@@ -326,6 +384,7 @@ def classify_image(
     colormap_name: str = "Viridis",
     cam_alpha: float = 0.45,
     clip_model_label: str = f"{DEFAULT_OPENCLIP_MODEL}/{DEFAULT_OPENCLIP_PRETRAINED}",
+    trained_probes: Optional[Dict[str, Dict[str, object]]] = None,
 ) -> Tuple[ClassificationResult, Optional[np.ndarray], np.ndarray]:
     """Run both timm ImageNet-1K and OpenCLIP zero-shot classification with real Grad-CAM."""
     import torch
@@ -397,6 +456,29 @@ def classify_image(
     ]
     clip_ent = normalized_entropy(clip_probs.tolist())
 
+    # 3b. Real calibrated linear-probe domain classifier (when ViT-B-32 embeddings match)
+    trained_domain: Optional[str] = None
+    trained_domain_prob: Optional[float] = None
+    trained_ood_distance: Optional[float] = None
+    trained_is_ood = False
+    trained_top5: Optional[List[RankedPrediction]] = None
+    trained_warning: Optional[str] = None
+    if trained_probes and "router" in trained_probes:
+        router_backbone = str(trained_probes["router"]["backbone"])
+        if clip_model_label.startswith(f"{router_backbone}/"):
+            emb_vec = img_feat[0].cpu().numpy().astype(np.float32)
+            r_top5, r_dist, r_ood = _score_probe(emb_vec, trained_probes["router"])
+            trained_domain = r_top5[0].label
+            trained_domain_prob = r_top5[0].probability
+            trained_ood_distance = r_dist
+            trained_is_ood = r_ood
+            if trained_domain in trained_probes:
+                d_top5, d_dist, d_ood = _score_probe(emb_vec, trained_probes[trained_domain])
+                trained_top5 = d_top5
+                trained_ood_distance = max(r_dist, d_dist)
+                trained_is_ood = bool(r_ood or d_ood)
+                trained_warning = SHORTCUT_WARNINGS.get(trained_domain)
+
     # 4. Real Grad-CAM on the top ImageNet-1K class from timm backbone
     gradcam_overlay: Optional[np.ndarray] = None
     gradcam_error: Optional[str] = None
@@ -454,5 +536,11 @@ def classify_image(
             total_ms=round(total_ms, 1),
         ),
         gradcam_error=gradcam_error,
+        trained_domain=trained_domain,
+        trained_domain_prob=trained_domain_prob,
+        trained_ood_distance=trained_ood_distance,
+        trained_is_ood=trained_is_ood,
+        trained_top5=trained_top5,
+        trained_warning=trained_warning,
     )
     return result, gradcam_overlay, cropped_u8

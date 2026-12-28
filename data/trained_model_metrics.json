@@ -1,0 +1,1397 @@
+{
+  "schema_version": "1.0",
+  "trained_at": "2026-12-28T14:43:34.477965+00:00",
+  "method": "L2-regularized linear probe on frozen OpenCLIP embeddings + validation temperature scaling",
+  "backbone": "ViT-B-32",
+  "pretrained": "laion2b_s34b_b79k",
+  "device_used": "mps",
+  "seed": 42,
+  "manifest_sha256": "931297d6ddfe1f0a81f63ad0e34c96f65f3558d726304b2e9d40578a44a5d8fa",
+  "router": {
+    "best_c": 0.1,
+    "temperature": 0.3,
+    "val_macro_f1": 1.0,
+    "n_train": 7400,
+    "n_validation": 1542,
+    "n_test": 1557,
+    "test_accuracy": 1.0,
+    "test_accuracy_ci95": [
+      1.0,
+      1.0
+    ],
+    "test_macro_f1": 1.0,
+    "ece_raw": 0.0591,
+    "ece_calibrated": 0.0001,
+    "ood_max_cos_dist_p99": 0.5146,
+    "classes": [
+      "animals",
+      "crops",
+      "fruits",
+      "roads"
+    ],
+    "per_class": [
+      {
+        "class_name": "animals",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 750
+      },
+      {
+        "class_name": "crops",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 290
+      },
+      {
+        "class_name": "fruits",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 297
+      },
+      {
+        "class_name": "roads",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 220
+      }
+    ],
+    "confusion_matrix": [
+      [
+        750,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        290,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        297,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        220
+      ]
+    ],
+    "reliability_bins": [
+      {
+        "bin_start": 0.9,
+        "bin_end": 1.0,
+        "count": 1557,
+        "avg_confidence": 0.9999,
+        "accuracy": 1.0
+      }
+    ],
+    "risk_coverage": [
+      {
+        "threshold": 0.0,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.05,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.1,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.15,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.2,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.25,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.3,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.35,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.4,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.45,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.5,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.55,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.6,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.65,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.7,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.75,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.8,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.85,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.9,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 0.95,
+        "coverage": 1.0,
+        "error_rate": 0.0,
+        "count": 1557
+      },
+      {
+        "threshold": 1.0,
+        "coverage": 0.0,
+        "error_rate": 0.0,
+        "count": 0
+      }
+    ],
+    "artifact": "models/classifiers/router.npz"
+  },
+  "domains": {
+    "animals": {
+      "best_c": 0.1,
+      "temperature": 0.3,
+      "val_macro_f1": 0.9907,
+      "n_train": 3500,
+      "n_validation": 750,
+      "n_test": 750,
+      "test_accuracy": 0.984,
+      "test_accuracy_ci95": [
+        0.9733,
+        0.992
+      ],
+      "test_macro_f1": 0.984,
+      "ece_raw": 0.3509,
+      "ece_calibrated": 0.0095,
+      "ood_max_cos_dist_p99": 0.4417,
+      "classes": [
+        "Butterfly",
+        "Cat",
+        "Chicken",
+        "Cow",
+        "Dog",
+        "Elephant",
+        "Horse",
+        "Sheep",
+        "Spider",
+        "Squirrel"
+      ],
+      "per_class": [
+        {
+          "class_name": "Butterfly",
+          "precision": 0.9867,
+          "recall": 0.9867,
+          "f1": 0.9867,
+          "support": 75
+        },
+        {
+          "class_name": "Cat",
+          "precision": 1.0,
+          "recall": 0.9467,
+          "f1": 0.9726,
+          "support": 75
+        },
+        {
+          "class_name": "Chicken",
+          "precision": 1.0,
+          "recall": 0.9867,
+          "f1": 0.9933,
+          "support": 75
+        },
+        {
+          "class_name": "Cow",
+          "precision": 0.961,
+          "recall": 0.9867,
+          "f1": 0.9737,
+          "support": 75
+        },
+        {
+          "class_name": "Dog",
+          "precision": 0.9494,
+          "recall": 1.0,
+          "f1": 0.974,
+          "support": 75
+        },
+        {
+          "class_name": "Elephant",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 75
+        },
+        {
+          "class_name": "Horse",
+          "precision": 0.9868,
+          "recall": 1.0,
+          "f1": 0.9934,
+          "support": 75
+        },
+        {
+          "class_name": "Sheep",
+          "precision": 0.9861,
+          "recall": 0.9467,
+          "f1": 0.966,
+          "support": 75
+        },
+        {
+          "class_name": "Spider",
+          "precision": 0.974,
+          "recall": 1.0,
+          "f1": 0.9868,
+          "support": 75
+        },
+        {
+          "class_name": "Squirrel",
+          "precision": 1.0,
+          "recall": 0.9867,
+          "f1": 0.9933,
+          "support": 75
+        }
+      ],
+      "confusion_matrix": [
+        [
+          74,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          71,
+          0,
+          0,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          74,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          74,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          75,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          75,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          75,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          3,
+          1,
+          0,
+          0,
+          71,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          75,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          74
+        ]
+      ],
+      "reliability_bins": [
+        {
+          "bin_start": 0.3,
+          "bin_end": 0.4,
+          "count": 2,
+          "avg_confidence": 0.3263,
+          "accuracy": 1.0
+        },
+        {
+          "bin_start": 0.4,
+          "bin_end": 0.5,
+          "count": 4,
+          "avg_confidence": 0.4457,
+          "accuracy": 0.5
+        },
+        {
+          "bin_start": 0.5,
+          "bin_end": 0.6,
+          "count": 4,
+          "avg_confidence": 0.55,
+          "accuracy": 0.5
+        },
+        {
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 5,
+          "avg_confidence": 0.664,
+          "accuracy": 1.0
+        },
+        {
+          "bin_start": 0.7,
+          "bin_end": 0.8,
+          "count": 4,
+          "avg_confidence": 0.7543,
+          "accuracy": 0.75
+        },
+        {
+          "bin_start": 0.8,
+          "bin_end": 0.9,
+          "count": 14,
+          "avg_confidence": 0.8557,
+          "accuracy": 0.7143
+        },
+        {
+          "bin_start": 0.9,
+          "bin_end": 1.0,
+          "count": 717,
+          "avg_confidence": 0.9935,
+          "accuracy": 0.9958
+        }
+      ],
+      "risk_coverage": [
+        {
+          "threshold": 0.0,
+          "coverage": 1.0,
+          "error_rate": 0.016,
+          "count": 750
+        },
+        {
+          "threshold": 0.05,
+          "coverage": 1.0,
+          "error_rate": 0.016,
+          "count": 750
+        },
+        {
+          "threshold": 0.1,
+          "coverage": 1.0,
+          "error_rate": 0.016,
+          "count": 750
+        },
+        {
+          "threshold": 0.15,
+          "coverage": 1.0,
+          "error_rate": 0.016,
+          "count": 750
+        },
+        {
+          "threshold": 0.2,
+          "coverage": 1.0,
+          "error_rate": 0.016,
+          "count": 750
+        },
+        {
+          "threshold": 0.25,
+          "coverage": 1.0,
+          "error_rate": 0.016,
+          "count": 750
+        },
+        {
+          "threshold": 0.3,
+          "coverage": 1.0,
+          "error_rate": 0.016,
+          "count": 750
+        },
+        {
+          "threshold": 0.35,
+          "coverage": 0.9973,
+          "error_rate": 0.016,
+          "count": 748
+        },
+        {
+          "threshold": 0.4,
+          "coverage": 0.9973,
+          "error_rate": 0.016,
+          "count": 748
+        },
+        {
+          "threshold": 0.45,
+          "coverage": 0.996,
+          "error_rate": 0.0147,
+          "count": 747
+        },
+        {
+          "threshold": 0.5,
+          "coverage": 0.992,
+          "error_rate": 0.0134,
+          "count": 744
+        },
+        {
+          "threshold": 0.55,
+          "coverage": 0.9893,
+          "error_rate": 0.0121,
+          "count": 742
+        },
+        {
+          "threshold": 0.6,
+          "coverage": 0.9867,
+          "error_rate": 0.0108,
+          "count": 740
+        },
+        {
+          "threshold": 0.65,
+          "coverage": 0.9853,
+          "error_rate": 0.0108,
+          "count": 739
+        },
+        {
+          "threshold": 0.7,
+          "coverage": 0.98,
+          "error_rate": 0.0109,
+          "count": 735
+        },
+        {
+          "threshold": 0.75,
+          "coverage": 0.9773,
+          "error_rate": 0.0095,
+          "count": 733
+        },
+        {
+          "threshold": 0.8,
+          "coverage": 0.9747,
+          "error_rate": 0.0096,
+          "count": 731
+        },
+        {
+          "threshold": 0.85,
+          "coverage": 0.9667,
+          "error_rate": 0.0083,
+          "count": 725
+        },
+        {
+          "threshold": 0.9,
+          "coverage": 0.956,
+          "error_rate": 0.0042,
+          "count": 717
+        },
+        {
+          "threshold": 0.95,
+          "coverage": 0.9253,
+          "error_rate": 0.0029,
+          "count": 694
+        },
+        {
+          "threshold": 1.0,
+          "coverage": 0.0,
+          "error_rate": 0.0,
+          "count": 0
+        }
+      ],
+      "artifact": "models/classifiers/animals.npz",
+      "shortcut_baselines": {
+        "chance": 0.1,
+        "metadata_only": 0.2,
+        "image_size_only": 0.2307,
+        "mean_rgb_only": 0.216
+      }
+    },
+    "crops": {
+      "best_c": 10.0,
+      "temperature": 1.1,
+      "val_macro_f1": 0.847,
+      "n_train": 1435,
+      "n_validation": 275,
+      "n_test": 290,
+      "test_accuracy": 0.7379,
+      "test_accuracy_ci95": [
+        0.6862,
+        0.7862
+      ],
+      "test_macro_f1": 0.7152,
+      "ece_raw": 0.094,
+      "ece_calibrated": 0.0767,
+      "ood_max_cos_dist_p99": 0.3209,
+      "classes": [
+        "Diseased",
+        "Healthy"
+      ],
+      "per_class": [
+        {
+          "class_name": "Diseased",
+          "precision": 0.6916,
+          "recall": 0.9367,
+          "f1": 0.7957,
+          "support": 158
+        },
+        {
+          "class_name": "Healthy",
+          "precision": 0.8684,
+          "recall": 0.5,
+          "f1": 0.6346,
+          "support": 132
+        }
+      ],
+      "confusion_matrix": [
+        [
+          148,
+          10
+        ],
+        [
+          66,
+          66
+        ]
+      ],
+      "reliability_bins": [
+        {
+          "bin_start": 0.5,
+          "bin_end": 0.6,
+          "count": 40,
+          "avg_confidence": 0.5495,
+          "accuracy": 0.55
+        },
+        {
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 39,
+          "avg_confidence": 0.6539,
+          "accuracy": 0.6154
+        },
+        {
+          "bin_start": 0.7,
+          "bin_end": 0.8,
+          "count": 45,
+          "avg_confidence": 0.7462,
+          "accuracy": 0.5556
+        },
+        {
+          "bin_start": 0.8,
+          "bin_end": 0.9,
+          "count": 54,
+          "avg_confidence": 0.8552,
+          "accuracy": 0.6481
+        },
+        {
+          "bin_start": 0.9,
+          "bin_end": 1.0,
+          "count": 112,
+          "avg_confidence": 0.9729,
+          "accuracy": 0.9643
+        }
+      ],
+      "risk_coverage": [
+        {
+          "threshold": 0.0,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.05,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.1,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.15,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.2,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.25,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.3,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.35,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.4,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.45,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.5,
+          "coverage": 1.0,
+          "error_rate": 0.2621,
+          "count": 290
+        },
+        {
+          "threshold": 0.55,
+          "coverage": 0.9345,
+          "error_rate": 0.2435,
+          "count": 271
+        },
+        {
+          "threshold": 0.6,
+          "coverage": 0.8621,
+          "error_rate": 0.232,
+          "count": 250
+        },
+        {
+          "threshold": 0.65,
+          "coverage": 0.8069,
+          "error_rate": 0.2222,
+          "count": 234
+        },
+        {
+          "threshold": 0.7,
+          "coverage": 0.7276,
+          "error_rate": 0.2038,
+          "count": 211
+        },
+        {
+          "threshold": 0.75,
+          "coverage": 0.6448,
+          "error_rate": 0.1604,
+          "count": 187
+        },
+        {
+          "threshold": 0.8,
+          "coverage": 0.5724,
+          "error_rate": 0.1386,
+          "count": 166
+        },
+        {
+          "threshold": 0.85,
+          "coverage": 0.4897,
+          "error_rate": 0.0986,
+          "count": 142
+        },
+        {
+          "threshold": 0.9,
+          "coverage": 0.3862,
+          "error_rate": 0.0357,
+          "count": 112
+        },
+        {
+          "threshold": 0.95,
+          "coverage": 0.2897,
+          "error_rate": 0.0119,
+          "count": 84
+        },
+        {
+          "threshold": 1.0,
+          "coverage": 0.0,
+          "error_rate": 0.0,
+          "count": 0
+        }
+      ],
+      "artifact": "models/classifiers/crops.npz",
+      "shortcut_baselines": {
+        "chance": 0.5,
+        "metadata_only": 0.2103,
+        "image_size_only": 0.4552,
+        "mean_rgb_only": 0.7103
+      }
+    },
+    "fruits": {
+      "best_c": 10.0,
+      "temperature": 0.3,
+      "val_macro_f1": 1.0,
+      "n_train": 1406,
+      "n_validation": 296,
+      "n_test": 297,
+      "test_accuracy": 1.0,
+      "test_accuracy_ci95": [
+        1.0,
+        1.0
+      ],
+      "test_macro_f1": 1.0,
+      "ece_raw": 0.0265,
+      "ece_calibrated": 0.0016,
+      "ood_max_cos_dist_p99": 0.2865,
+      "classes": [
+        "Apple",
+        "Banana",
+        "Mango",
+        "Orange"
+      ],
+      "per_class": [
+        {
+          "class_name": "Apple",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 75
+        },
+        {
+          "class_name": "Banana",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 76
+        },
+        {
+          "class_name": "Mango",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 70
+        },
+        {
+          "class_name": "Orange",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 76
+        }
+      ],
+      "confusion_matrix": [
+        [
+          75,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          76,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          70,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          76
+        ]
+      ],
+      "reliability_bins": [
+        {
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 1,
+          "avg_confidence": 0.6597,
+          "accuracy": 1.0
+        },
+        {
+          "bin_start": 0.9,
+          "bin_end": 1.0,
+          "count": 296,
+          "avg_confidence": 0.9996,
+          "accuracy": 1.0
+        }
+      ],
+      "risk_coverage": [
+        {
+          "threshold": 0.0,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.05,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.1,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.15,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.2,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.25,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.3,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.35,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.4,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.45,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.5,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.55,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.6,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.65,
+          "coverage": 1.0,
+          "error_rate": 0.0,
+          "count": 297
+        },
+        {
+          "threshold": 0.7,
+          "coverage": 0.9966,
+          "error_rate": 0.0,
+          "count": 296
+        },
+        {
+          "threshold": 0.75,
+          "coverage": 0.9966,
+          "error_rate": 0.0,
+          "count": 296
+        },
+        {
+          "threshold": 0.8,
+          "coverage": 0.9966,
+          "error_rate": 0.0,
+          "count": 296
+        },
+        {
+          "threshold": 0.85,
+          "coverage": 0.9966,
+          "error_rate": 0.0,
+          "count": 296
+        },
+        {
+          "threshold": 0.9,
+          "coverage": 0.9966,
+          "error_rate": 0.0,
+          "count": 296
+        },
+        {
+          "threshold": 0.95,
+          "coverage": 0.9933,
+          "error_rate": 0.0,
+          "count": 295
+        },
+        {
+          "threshold": 1.0,
+          "coverage": 0.0,
+          "error_rate": 0.0,
+          "count": 0
+        }
+      ],
+      "artifact": "models/classifiers/fruits.npz",
+      "shortcut_baselines": {
+        "chance": 0.25,
+        "metadata_only": 0.3367,
+        "image_size_only": 0.4007,
+        "mean_rgb_only": 0.7542
+      }
+    },
+    "roads": {
+      "best_c": 5.0,
+      "temperature": 1.05,
+      "val_macro_f1": 0.614,
+      "n_train": 1059,
+      "n_validation": 221,
+      "n_test": 220,
+      "test_accuracy": 0.6545,
+      "test_accuracy_ci95": [
+        0.5909,
+        0.7227
+      ],
+      "test_macro_f1": 0.6529,
+      "ece_raw": 0.049,
+      "ece_calibrated": 0.0417,
+      "ood_max_cos_dist_p99": 0.3911,
+      "classes": [
+        "Cracks",
+        "Normal_Roads",
+        "Potholes"
+      ],
+      "per_class": [
+        {
+          "class_name": "Cracks",
+          "precision": 0.8049,
+          "recall": 0.541,
+          "f1": 0.6471,
+          "support": 61
+        },
+        {
+          "class_name": "Normal_Roads",
+          "precision": 0.6071,
+          "recall": 0.6623,
+          "f1": 0.6335,
+          "support": 77
+        },
+        {
+          "class_name": "Potholes",
+          "precision": 0.6316,
+          "recall": 0.7317,
+          "f1": 0.678,
+          "support": 82
+        }
+      ],
+      "confusion_matrix": [
+        [
+          33,
+          16,
+          12
+        ],
+        [
+          3,
+          51,
+          23
+        ],
+        [
+          5,
+          17,
+          60
+        ]
+      ],
+      "reliability_bins": [
+        {
+          "bin_start": 0.3,
+          "bin_end": 0.4,
+          "count": 7,
+          "avg_confidence": 0.3694,
+          "accuracy": 0.4286
+        },
+        {
+          "bin_start": 0.4,
+          "bin_end": 0.5,
+          "count": 35,
+          "avg_confidence": 0.4676,
+          "accuracy": 0.4571
+        },
+        {
+          "bin_start": 0.5,
+          "bin_end": 0.6,
+          "count": 55,
+          "avg_confidence": 0.5509,
+          "accuracy": 0.4909
+        },
+        {
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 41,
+          "avg_confidence": 0.6443,
+          "accuracy": 0.6585
+        },
+        {
+          "bin_start": 0.7,
+          "bin_end": 0.8,
+          "count": 39,
+          "avg_confidence": 0.7488,
+          "accuracy": 0.8205
+        },
+        {
+          "bin_start": 0.8,
+          "bin_end": 0.9,
+          "count": 21,
+          "avg_confidence": 0.8374,
+          "accuracy": 0.8095
+        },
+        {
+          "bin_start": 0.9,
+          "bin_end": 1.0,
+          "count": 22,
+          "avg_confidence": 0.949,
+          "accuracy": 1.0
+        }
+      ],
+      "risk_coverage": [
+        {
+          "threshold": 0.0,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.05,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.1,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.15,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.2,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.25,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.3,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.35,
+          "coverage": 1.0,
+          "error_rate": 0.3455,
+          "count": 220
+        },
+        {
+          "threshold": 0.4,
+          "coverage": 0.9682,
+          "error_rate": 0.338,
+          "count": 213
+        },
+        {
+          "threshold": 0.45,
+          "coverage": 0.9364,
+          "error_rate": 0.3301,
+          "count": 206
+        },
+        {
+          "threshold": 0.5,
+          "coverage": 0.8091,
+          "error_rate": 0.2978,
+          "count": 178
+        },
+        {
+          "threshold": 0.55,
+          "coverage": 0.6727,
+          "error_rate": 0.2297,
+          "count": 148
+        },
+        {
+          "threshold": 0.6,
+          "coverage": 0.5591,
+          "error_rate": 0.2033,
+          "count": 123
+        },
+        {
+          "threshold": 0.65,
+          "coverage": 0.4455,
+          "error_rate": 0.1633,
+          "count": 98
+        },
+        {
+          "threshold": 0.7,
+          "coverage": 0.3727,
+          "error_rate": 0.1341,
+          "count": 82
+        },
+        {
+          "threshold": 0.75,
+          "coverage": 0.2818,
+          "error_rate": 0.1452,
+          "count": 62
+        },
+        {
+          "threshold": 0.8,
+          "coverage": 0.1955,
+          "error_rate": 0.093,
+          "count": 43
+        },
+        {
+          "threshold": 0.85,
+          "coverage": 0.1273,
+          "error_rate": 0.0,
+          "count": 28
+        },
+        {
+          "threshold": 0.9,
+          "coverage": 0.1,
+          "error_rate": 0.0,
+          "count": 22
+        },
+        {
+          "threshold": 0.95,
+          "coverage": 0.0545,
+          "error_rate": 0.0,
+          "count": 12
+        },
+        {
+          "threshold": 1.0,
+          "coverage": 0.0,
+          "error_rate": 0.0,
+          "count": 0
+        }
+      ],
+      "artifact": "models/classifiers/roads.npz",
+      "shortcut_baselines": {
+        "chance": 0.3333,
+        "metadata_only": 0.6455,
+        "image_size_only": 0.5227,
+        "mean_rgb_only": 0.3727
+      },
+      "leave_one_country_out": {
+        "China_Drone": {
+          "accuracy": 0.7027,
+          "n_test": 74,
+          "classes_present": [
+            "Cracks",
+            "Potholes"
+          ]
+        },
+        "China_MotorBike": {
+          "accuracy": 0.5974,
+          "n_test": 77,
+          "classes_present": [
+            "Cracks",
+            "Potholes"
+          ]
+        },
+        "Czech": {
+          "accuracy": 0.281,
+          "n_test": 121,
+          "classes_present": [
+            "Cracks",
+            "Normal_Roads",
+            "Potholes"
+          ]
+        },
+        "India": {
+          "accuracy": 0.2442,
+          "n_test": 475,
+          "classes_present": [
+            "Cracks",
+            "Normal_Roads",
+            "Potholes"
+          ]
+        },
+        "Japan": {
+          "accuracy": 0.3521,
+          "n_test": 267,
+          "classes_present": [
+            "Cracks",
+            "Normal_Roads",
+            "Potholes"
+          ]
+        },
+        "Norway": {
+          "accuracy": 0.1127,
+          "n_test": 346,
+          "classes_present": [
+            "Cracks",
+            "Normal_Roads",
+            "Potholes"
+          ]
+        },
+        "United_States": {
+          "accuracy": 0.1857,
+          "n_test": 140,
+          "classes_present": [
+            "Cracks",
+            "Potholes"
+          ]
+        }
+      }
+    }
+  }
+}

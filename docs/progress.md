@@ -135,3 +135,15 @@ Branch: `rebuild/phase-1-truth` (continues from `b22b3760`; user directed comple
   - `dog.jpg` → OpenCLIP `dog (99.7%)`, timm `American Staffordshire terrier (51.0%)`, `cam_err=None`, `2813ms`
 - `.venv/bin/ruff check app.py engine.py styles.py src scripts tests` → `All checks passed!`
 - `.venv/bin/pytest -v tests/` → `39 passed in 73.44s`
+
+---
+
+## Real Trained & Calibrated Domain Probes (User-requested)
+- Added `scripts/train_probes.py`: extracts L2-normalized `OpenCLIP ViT-B-32` (`laion2b_s34b_b79k`) embeddings on **Apple Silicon MPS** for all `10,499` images (`204.8s`), tunes L2 `C` and temperature scaling strictly on validation data, evaluates once on test data (+ Roads LOCO), saves `models/classifiers/{animals,crops,fruits,roads,router}.npz` (`94.8 KB` total) and `data/trained_model_metrics.json`.
+- Exact held-out test results:
+  - `router`: `100.0%` (100.0–100.0%), ECE `0.0591 → 0.0001`
+  - `animals`: `98.4%` (97.3–99.2%), macro F1 `98.4%`, ECE `0.3509 → 0.0095`
+  - `fruits`: `100.0%` (100.0–100.0%), macro F1 `100.0%`, ECE `0.0265 → 0.0016`
+  - `crops`: `73.8%` (68.6–78.6%), macro F1 `71.5%`, ECE `0.0940 → 0.0767` (vs `71.0%` RGB shortcut)
+  - `roads`: `65.5%` (59.1–72.3%), macro F1 `65.3%`, ECE `0.0490 → 0.0417` (vs `64.6%` metadata shortcut); LOCO ranges from `11.3%` (`Norway`) to `70.3%` (`China_Drone`)
+- Wired live trained probes + OOD cosine distance check + honest shortcut warnings into `engine.py` and `app.py` (including full results & LOCO tables in the Audit tab). Updated `docs/MODEL_CARD.md` and `README.md`.

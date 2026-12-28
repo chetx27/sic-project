@@ -35,7 +35,20 @@ Open **http://localhost:8501** in your browser. Weights download once on first r
 - `styles.py` — Custom dark obsidian CSS (`#0A0D12`, frosted glass cards, cyan/emerald/indigo progress bars).
 - `samples/` — 5 sample test images plus 19 real reference previews (`samples/classes/`).
 - `data/` — `manifest.csv` (`10,499` images, leak-free global per-domain group splits), `manifest_summary.json`, and `shortcut_baselines.json`.
-- `src/`, `scripts/`, `configs/`, `tests/` — Manifest builder, shortcut baseline evaluator, calibration/abstention helpers, preprocessing utilities, ONNX export, and pytest suite.
+- `models/classifiers/*.npz` — **real trained, temperature-scaled linear probes** (`router`, `animals`, `crops`, `fruits`, `roads`, `95 KB` total) trained via `scripts/train_probes.py` on frozen `OpenCLIP ViT-B-32` embeddings (`data/trained_model_metrics.json`).
+- `src/`, `scripts/`, `configs/`, `tests/` — Manifest builder, shortcut baseline evaluator, probe trainer (`scripts/train_probes.py`), calibration/abstention helpers, preprocessing utilities, ONNX export, and pytest suite.
+
+## Trained Model Results (Held-Out Group Test Splits)
+
+| Domain | Test Accuracy (95% CI) | Macro F1 | ECE (Raw → Calibrated) | Best Shortcut |
+|---|---:|---:|---:|---:|
+| Router (4 domains) | **100.0%** (100.0–100.0%) | 100.0% | 0.0591 → 0.0001 | — |
+| Animals (10 classes) | **98.4%** (97.3–99.2%) | 98.4% | 0.3509 → 0.0095 | 23.1% (size) |
+| Fruits (4 classes) | **100.0%** (100.0–100.0%) | 100.0% | 0.0265 → 0.0016 | 75.4% (RGB) |
+| Crops (2 classes) | **73.8%** (68.6–78.6%) | 71.5% | 0.0940 → 0.0767 | **71.0% (RGB)** |
+| Roads (3 classes) | **65.5%** (59.1–72.3%) | 65.3% | 0.0490 → 0.0417 | **64.6% (metadata)** |
+
+Reproduce training anytime with `.venv/bin/python scripts/train_probes.py`. See [docs/MODEL_CARD.md](docs/MODEL_CARD.md) for Roads leave-one-country-out evaluation (`11.3%` on Norway to `70.3%` on China_Drone).
 
 ## Limitations
 

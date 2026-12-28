@@ -29,6 +29,7 @@ from engine import (
     get_best_device,
     load_openclip_bundle,
     load_timm_bundle,
+    load_trained_probes,
 )
 from styles import CUSTOM_CSS
 
@@ -36,6 +37,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 SAMPLES_DIR = PROJECT_ROOT / "samples"
 SHORTCUT_JSON = PROJECT_ROOT / "data" / "shortcut_baselines.json"
 METRICS_JSON = PROJECT_ROOT / "data" / "shortcut_baselines.json"
+TRAINED_METRICS_JSON = PROJECT_ROOT / "data" / "trained_model_metrics.json"
 
 SAMPLE_GALLERY: List[Tuple[str, Path]] = [
     ("Mango", SAMPLES_DIR / "mango.jpg"),
@@ -61,6 +63,11 @@ def cached_timm(model_name: str, device: str):
 @st.cache_resource(show_spinner=False)
 def cached_openclip(model_name: str, pretrained: str, device: str):
     return load_openclip_bundle(model_name, pretrained, device)
+
+
+@st.cache_resource(show_spinner=False)
+def cached_probes():
+    return load_trained_probes()
 
 
 def render_bars(items, css_class: str) -> str:
@@ -162,8 +169,29 @@ def render_result(
                 r2.caption(f"Real dataset reference photo matching `{result.primary_label}` (`{result.reference_image_path}`).")
 
         # Separate Honest Score Bars
+        trained_html = ""
+        if result.trained_top5 and result.trained_domain:
+            ood_tag = (
+                f' · <span style="color:#FCD34D;">OOD dist {result.trained_ood_distance:.3f} (outside 99th pct)</span>'
+                if result.trained_is_ood
+                else f" · OOD dist {result.trained_ood_distance:.3f}"
+            )
+            warn_note = (
+                f'<div class="warn-banner">{result.trained_warning}</div>'
+                if result.trained_warning
+                else ""
+            )
+            trained_html = f"""
+            <div class="glass-card">
+              <div class="verdict-label">Trained Domain Probe — {result.trained_domain} (temperature-scaled{ood_tag})</div>
+              {render_bars(result.trained_top5, "progress-fill-trained")}
+              {warn_note}
+            </div>
+            """
+
         st.markdown(
             f"""
+            {trained_html}
             <div class="glass-card">
               <div class="verdict-label">OpenCLIP Zero-Shot Top-5 ({result.clip_model_id})</div>
               {render_bars(result.clip_top5, "progress-fill-clip")}
@@ -193,6 +221,12 @@ def load_shortcut_metrics() -> Optional[dict]:
     for path in (METRICS_JSON, SHORTCUT_JSON):
         if path.exists():
             return json.loads(path.read_text(encoding="utf-8"))
+    return None
+
+
+def load_trained_metrics() -> Optional[dict]:
+    if TRAINED_METRICS_JSON.exists():
+        return json.loads(TRAINED_METRICS_JSON.read_text(encoding="utf-8"))
     return None
 
 
@@ -293,6 +327,7 @@ def main() -> None:
             with st.spinner("Loading PyTorch models (cached after first run)…"):
                 timm_bundle = cached_timm(backbone_id, device)
                 clip_bundle = cached_openclip(clip_model_name, clip_pretrained, device)
+                probes = cached_probes()
 
             for fname, img in inputs:
                 with st.spinner(f"Analyzing `{fname}`…"):
@@ -309,11 +344,78 @@ def main() -> None:
                         colormap_name=colormap_name,
                         cam_alpha=cam_alpha,
                         clip_model_label=f"{clip_model_name}/{clip_pretrained}",
+                        trained_probes=probes,
                     )
                 render_result(fname, result, overlay, cropped_rgb)
                 st.markdown("---")
 
     with tab_audit:
+        trained_metrics = load_trained_metrics()
+        if trained_metrics:
+            st.markdown("### Trained Calibrated Linear Probes (Held-Out Test Split)")
+            t_rows = []
+            for dom, stats in trained_metrics["domains"].items():
+                sb = stats.get("shortcut_baselines", {})
+                best_sc = max(
+                    sb.get("metadata_only", 0.0),
+                    sb.get("image_size_only", 0.0),
+                    sb.get("mean_rgb_only", 0.0),
+                )
+                ci = stats["test_accuracy_ci95"]
+                t_rows.append(
+                    f"<tr>"
+                    f"<td><strong>{dom.title()}</strong></td>"
+                    f"<td class='num'>{stats['test_accuracy']*100:.1f}% ({ci[0]*100:.1f}–{ci[1]*100:.1f}%)</td>"
+                    f"<td class='num'>{stats['test_macro_f1']*100:.1f}%</td>"
+                    f"<td class='num'>{stats['ece_raw']:.4f} → {stats['ece_calibrated']:.4f}</td>"
+                    f"<td class='num'>{best_sc*100:.1f}%</td>"
+                    f"</tr>"
+                )
+            st.markdown(
+                f"""
+                <div class="glass-card" style="overflow-x:auto;">
+                  <table class="ap-table">
+                    <thead>
+                      <tr>
+                        <th>Domain</th>
+                        <th class="num">Test Accuracy (95% CI)</th>
+                        <th class="num">Macro F1</th>
+                        <th class="num">ECE (Raw → Calibrated)</th>
+                        <th class="num">Best Shortcut</th>
+                      </tr>
+                    </thead>
+                    <tbody>{"".join(t_rows)}</tbody>
+                  </table>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            r_m = trained_metrics.get("router")
+            if r_m:
+                st.caption(
+                    f"Router ({trained_metrics['backbone']}/{trained_metrics['pretrained']} on `{trained_metrics['device_used']}`): "
+                    f"test accuracy `{r_m['test_accuracy']*100:.1f}%`, ECE `{r_m['ece_raw']:.4f} → {r_m['ece_calibrated']:.4f}`."
+                )
+
+            loco = trained_metrics["domains"].get("roads", {}).get("leave_one_country_out")
+            if loco:
+                st.markdown("#### Roads Leave-One-Country-Out (Generalization Check)")
+                loco_rows = "".join(
+                    f"<tr><td>{c}</td><td class='num'>{info['accuracy']*100:.1f}%</td><td class='num'>{info['n_test']}</td></tr>"
+                    for c, info in loco.items()
+                )
+                st.markdown(
+                    f"""
+                    <div class="glass-card" style="overflow-x:auto;">
+                      <table class="ap-table">
+                        <thead><tr><th>Held-out Source</th><th class="num">Accuracy</th><th class="num">n</th></tr></thead>
+                        <tbody>{loco_rows}</tbody>
+                      </table>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
         st.markdown("### Measured Dataset Shortcut Audit (`10,499` images)")
         metrics = load_shortcut_metrics()
         if metrics:
