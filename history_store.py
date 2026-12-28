@@ -166,3 +166,53 @@ def export_history_csv(rows: List[Dict[str, object]]) -> str:
     writer.writeheader()
     writer.writerows(rows)
     return buf.getvalue()
+
+
+def get_tracking_summary(db_path: Path = DEFAULT_DB_PATH) -> Dict[str, object]:
+    """Compute real live aggregate tracking stats from the local SQLite history table."""
+    conn = _connect(db_path)
+    try:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM predictions ORDER BY id DESC").fetchall()]
+    finally:
+        conn.close()
+
+    total = len(rows)
+    status_counts: Dict[str, int] = {
+        "unreviewed": 0,
+        "accepted": 0,
+        "corrected": 0,
+        "rejected": 0,
+        "retrain_candidate": 0,
+    }
+    domain_counts: Dict[str, int] = {}
+    ood_n = 0
+    unc_n = 0
+    lats: List[float] = []
+    for r in rows:
+        st_name = str(r.get("feedback_status") or "unreviewed")
+        status_counts[st_name] = status_counts.get(st_name, 0) + 1
+        dom = str(r.get("trained_domain") or "unrouted")
+        domain_counts[dom] = domain_counts.get(dom, 0) + 1
+        if r.get("is_ood"):
+            ood_n += 1
+        if r.get("is_uncertain"):
+            unc_n += 1
+        if r.get("latency_ms") is not None:
+            lats.append(float(r["latency_ms"]))
+
+    reviewed = total - status_counts["unreviewed"]
+    decided = status_counts["accepted"] + status_counts["corrected"] + status_counts["rejected"]
+    agreement_rate = round(status_counts["accepted"] / decided, 4) if decided > 0 else None
+    avg_latency = round(sum(lats) / len(lats), 1) if lats else None
+    return {
+        "total_logged": total,
+        "reviewed_count": reviewed,
+        "status_counts": status_counts,
+        "domain_counts": dict(sorted(domain_counts.items(), key=lambda kv: -kv[1])),
+        "ood_count": ood_n,
+        "uncertain_count": unc_n,
+        "retrain_count": status_counts["retrain_candidate"],
+        "agreement_rate": agreement_rate,
+        "avg_latency_ms": avg_latency,
+        "recent": rows[:8],
+    }

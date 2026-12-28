@@ -23,6 +23,7 @@ from engine import (
 from history_store import (
     delete_prediction,
     export_history_csv,
+    get_tracking_summary,
     list_predictions,
     log_prediction,
     update_feedback,
@@ -177,6 +178,12 @@ def test_history_store_crud_and_csv_export(tmp_path: Path) -> None:
     csv_text = export_history_csv(filtered)
     assert "Papaya" in csv_text
     assert "blushed skin" in csv_text
+
+    summary = get_tracking_summary(db_path=db)
+    assert summary["total_logged"] == 1
+    assert summary["reviewed_count"] == 1
+    assert summary["status_counts"]["corrected"] == 1
+    assert summary["agreement_rate"] == 0.0
 
     delete_prediction(rid, db_path=db)
     assert list_predictions(db_path=db) == []
