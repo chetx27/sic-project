@@ -56,6 +56,17 @@ async function loadPipe(
     const loader = (async () => {
       const transformers = await import("@huggingface/transformers");
       transformers.env.allowLocalModels = false;
+      // Prevent blob: dynamic import of the ORT WASM factory inside Next.js workers.
+      transformers.env.useWasmCache = false;
+      const onnxEnv = (
+        transformers.env.backends as {
+          onnx?: { wasm?: { numThreads?: number; proxy?: boolean } };
+        }
+      )?.onnx;
+      if (onnxEnv?.wasm) {
+        if (!self.crossOriginIsolated) onnxEnv.wasm.numThreads = 1;
+        onnxEnv.wasm.proxy = false;
+      }
       return transformers.pipeline(task, modelId, {
         device: backend,
         progress_callback: (info: { status?: string; progress?: number; file?: string }) => {
@@ -86,6 +97,7 @@ async function loadPipe(
   } catch (err) {
     if (backend === "webgpu") {
       pipelineCache.delete(key);
+      detectedBackend = "wasm";
       return loadPipe(task, modelId, false, jobId);
     }
     throw err;

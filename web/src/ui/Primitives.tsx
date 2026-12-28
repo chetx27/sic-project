@@ -46,52 +46,52 @@ export function StateMark({
 }) {
   if (state === "accepted") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--paper)]">
-        <span className="h-2 w-2 border border-[var(--paper)] bg-[var(--paper)]" aria-hidden="true" />
+      <span className="inline-flex items-center gap-2 text-[0.875rem] font-medium text-[var(--paper)]">
+        <span className="h-2.5 w-2.5 border border-[var(--paper)] bg-[var(--paper)]" aria-hidden="true" />
         Accepted
       </span>
     );
   }
   if (state === "unsure") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--safelight)]">
-        <span className="h-2 w-2 rotate-45 border border-[var(--safelight)]" aria-hidden="true" />
+      <span className="inline-flex items-center gap-2 text-[0.875rem] font-medium text-[var(--safelight)]">
+        <span className="h-2.5 w-2.5 rotate-45 border-2 border-[var(--safelight)]" aria-hidden="true" />
         Unsure
       </span>
     );
   }
   if (state === "outside_domain") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--safelight)]">
-        <span className="h-2 w-2 border border-dashed border-[var(--safelight)]" aria-hidden="true" />
+      <span className="inline-flex items-center gap-2 text-[0.875rem] font-medium text-[var(--safelight)]">
+        <span className="h-2.5 w-2.5 border-2 border-dashed border-[var(--safelight)]" aria-hidden="true" />
         Outside trained domains
       </span>
     );
   }
   if (state === "failed") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--pencil)]">
-        <span className="h-2 w-2 bg-[var(--pencil)]" aria-hidden="true" />
+      <span className="inline-flex items-center gap-2 text-[0.875rem] font-medium text-[var(--pencil)]">
+        <span className="h-2.5 w-2.5 bg-[var(--pencil)]" aria-hidden="true" />
         Failed
       </span>
     );
   }
   if (state === "running") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--paper)]">
-        <span className="h-2 w-2 border border-[var(--paper)]" aria-hidden="true" />
-        Running
+      <span className="inline-flex items-center gap-2 text-[0.875rem] text-[var(--paper)]">
+        <span className="h-2.5 w-2.5 border-2 border-[var(--pencil)]" aria-hidden="true" />
+        Running inference…
       </span>
     );
   }
   if (state === "queued") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--graphite)]">
+      <span className="inline-flex items-center gap-2 text-[0.875rem] text-[var(--graphite)]">
         Queued
       </span>
     );
   }
-  return <span className="text-[12px] text-[var(--graphite)]">Not run</span>;
+  return <span className="text-[0.875rem] text-[var(--graphite)]">Ready to inspect</span>;
 }
 
 export function KeyHint({ children }: { children: ReactNode }) {

@@ -1,5 +1,5 @@
-import { Workbench } from "@/features/shell/Workbench";
+import { ClassifyHome } from "@/features/showcase/ClassifyHome";
 
 export default function HomePage() {
-  return <Workbench />;
+  return <ClassifyHome />;
 }

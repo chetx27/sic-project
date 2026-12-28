@@ -40,15 +40,15 @@ export function EvidenceGuidePanel({
 
   return (
     <section id="guide" className="border-b border-[var(--line)] bg-[var(--panel)]">
-      <div className="mx-auto max-w-[1440px] px-5 py-10 md:px-8 space-y-6">
+      <div className="mx-auto max-w-[1440px] px-5 py-14 md:px-10 space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-[1.125rem] font-semibold text-[var(--paper)]">Evidence guide</h2>
-            <p className="text-[0.8125rem] text-[var(--graphite)] editorial-prose">
-              Deterministic explainer derived strictly from the active print&apos;s model outputs, live canvas pixels, and measured dataset baselines. No external LLM or scripted chat.
+          <div className="space-y-1.5">
+            <h2 className="text-[1.75rem] font-semibold tracking-tight text-[var(--paper)]">Evidence guide</h2>
+            <p className="text-[0.9375rem] text-[var(--graphite)] editorial-prose">
+              Deterministic explainer computed directly from the active print&apos;s model outputs, canvas pixels, and measured dataset baselines — no external LLM or scripted chat.
             </p>
           </div>
-          <div className="w-full sm:w-64">
+          <div className="w-full sm:w-72">
             <label htmlFor={inputId} className="visually-hidden">
               Filter guide questions
             </label>
@@ -58,12 +58,12 @@ export function EvidenceGuidePanel({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter: shortcut, occlusion, host..."
-              className="w-full rounded-[2px] border border-[var(--line)] bg-[var(--well)] px-3 py-1.5 text-[0.8125rem] text-[var(--paper)] placeholder:text-[var(--graphite)]"
+              className="w-full rounded-[2px] border border-[var(--line-strong)] bg-[var(--well)] px-3.5 py-2 text-[0.9375rem] text-[var(--paper)] placeholder:text-[var(--graphite)]"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5 divide-y divide-[var(--line)] border-y border-[var(--line)]">
             {filtered.map((item) => {
               const isSelected = active?.id === item.id;
@@ -73,9 +73,9 @@ export function EvidenceGuidePanel({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedId(item.id)}
-                  className={`flex w-full items-center justify-between gap-3 py-2.5 px-2 text-left text-[0.8125rem] transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 py-3.5 px-3 text-left text-[0.9375rem] transition-colors ${
                     isSelected
-                      ? "bg-[var(--well)] text-[var(--paper)]"
+                      ? "bg-[var(--well)] text-[var(--paper)] font-medium"
                       : "text-[var(--graphite)] hover:text-[var(--paper)]"
                   }`}
                 >
@@ -98,13 +98,13 @@ export function EvidenceGuidePanel({
             )}
           </div>
 
-          <div className="lg:col-span-7 border border-[var(--line)] bg-[var(--well)] p-5 md:p-6 space-y-3">
+          <div className="lg:col-span-7 border border-[var(--line-strong)] bg-[var(--well)] p-6 md:p-8 space-y-4">
             {active ? (
               <>
-                <div className="text-[0.75rem] text-[var(--graphite)]">{active.question}</div>
-                <p className="text-[1.0625rem] font-medium text-[var(--paper)]">{active.summary}</p>
-                <p className="editorial-prose text-[0.875rem] text-[var(--graphite)]">{active.detail}</p>
-                <div className="border-t border-[var(--line)] pt-3 text-[0.75rem] text-[var(--graphite)] tabular-nums">
+                <div className="text-[0.875rem] text-[var(--graphite)]">{active.question}</div>
+                <p className="text-[1.25rem] font-semibold text-[var(--paper)] leading-[1.35]">{active.summary}</p>
+                <p className="editorial-prose text-[1rem] text-[var(--graphite)]">{active.detail}</p>
+                <div className="border-t border-[var(--line)] pt-3.5 text-[0.8125rem] text-[var(--graphite)] tabular-nums">
                   Source: {active.source}
                 </div>
               </>
