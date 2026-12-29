@@ -639,7 +639,7 @@ def render_dataset_tab(quality: Optional[dict]) -> None:
         st.markdown(
             f'<div class="note-banner"><strong>Perceptual Leakage Alert:</strong> '
             f'64-bit dHash (≤2 bits, RGB MAD ≤2.0) detected <strong>{tot["near_dup_cross_split"]} cross-split near-duplicate pairs</strong> '
-            f'and <strong>{tot["near_dup_same_split"]} same-split pairs</strong> (0 cross-class, 0 exact SHA-256 duplicates). See <code>DATASET_AUDIT.md</code>.</div>',
+            f'and <strong>{tot["near_dup_same_split"]} same-split pairs</strong> (0 cross-class, 0 exact SHA-256 duplicates).</div>',
             unsafe_allow_html=True,
         )
 

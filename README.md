@@ -18,8 +18,6 @@
 - **True Grad-CAM & Grad-CAM++ explainability:** Gradient-weighted Class Activation Maps (`pytorch-grad-cam`) with method toggle (`Grad-CAM` / `Grad-CAM++`), target-class picker (top-1..5 `timm`), peak quadrant, center/border energy ratio, colormaps, and opacity control.
 - **Similar-image retrieval (train split only):** Precomputed OpenCLIP `ViT-B-32` retrieval index (`models/retrieval_index.npz`, `7,400` train images — zero val/test leakage) displays the top-5 closest training neighbors with cosine similarity.
 - **5-tab Studio + Dataset Explorer + History & Feedback:** `Studio`, `Dataset Explorer` (imbalance SVG, dimensions, perceptual near-duplicates, sample provenance, licence table, contact sheet, 19-class gallery), `Model Intelligence` (reliability & risk-coverage SVGs, confusion matrices, CNN benchmark, LOCO), `Evidence Assistant`, and `History & Batch` (SQLite log, human corrections, retraining queue, CSV/JSON export, explicit Run-triggered batching).
-- **Full Audit Suite:** See [PROJECT_AUDIT.md](PROJECT_AUDIT.md), [DATASET_AUDIT.md](DATASET_AUDIT.md), [MODEL_AUDIT.md](MODEL_AUDIT.md), [UI_UX_AUDIT.md](UI_UX_AUDIT.md), and [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md).
-
 ---
 
 ## Architecture
@@ -211,7 +209,7 @@ sic-project/
 ├── tests/                        # 39 pytest checks (leakage, calibration, preprocessing, pipeline)
 ├── configs/                      # Reproducible domain configuration JSONs
 ├── notebooks/                    # Exploratory & legacy training notebooks
-└── docs/                         # DATA_CARD.md, MODEL_CARD.md, ARCHITECTURE.md, DECISIONS.md, progress.md
+└── docs/                         # DATA_CARD.md, MODEL_CARD.md, ARCHITECTURE.md, DECISIONS.md
 ```
 
 ---
@@ -226,13 +224,13 @@ sic-project/
 | Fruits (non-`100×100`) | 496 | Mixed / unverified | **UNVERIFIED — exclude/replace before redistribution** |
 | Animals | 5,000 | Animals-10 (`alessiocorrado99/animals10`) | **UNVERIFIED per image** (Kaggle listing: GPL-2.0) |
 
-See [docs/DATA_CARD.md](docs/DATA_CARD.md), [docs/MODEL_CARD.md](docs/MODEL_CARD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DECISIONS.md](docs/DECISIONS.md), and [docs/progress.md](docs/progress.md).
+See [docs/DATA_CARD.md](docs/DATA_CARD.md), [docs/MODEL_CARD.md](docs/MODEL_CARD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ---
 
 ## Honest Limitations
 
-- **122 perceptual near-duplicate pairs leak across splits:** 64-bit dHash (`<=2`, RGB MAD `<=2.0`) detected `135` same-split and `122` cross-split pairs (0 cross-class, 0 exact SHA-256) in `animals`. Re-splitting with dHash connected-component grouping is queued in [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md).
+- **122 perceptual near-duplicate pairs leak across splits:** 64-bit dHash (`<=2`, RGB MAD `<=2.0`) detected `135` same-split and `122` cross-split pairs (0 cross-class, 0 exact SHA-256) in `animals`. The affected splits should be rebuilt with perceptual-duplicate groups before treating the animal test score as definitive.
 - **Quick-sample provenance:** All 5 `samples/*.jpg` previews originate from `train` split (and `samples/pothole.jpg` is a wide Norwegian highway frame); upload your own photo for true out-of-sample inspection.
 - **Roads (`68.2%` fusion_mlp; `69.1%` ResNet50) and Crops (`72.1%`; `68.3%` shared-species)** remain close to trivial shortcut accuracy (`64.6%` metadata, `71.0%` mean RGB) and generalize poorly across unseen countries (`16.8%`–`33.7%` LOCO). Outputs are **not** professional road engineering inspections or agronomic diagnoses.
 - **Fruits (`100.0%`)** reflects the committed split where `75.2%` of images are `100×100` cut-outs; held-out real-world field phone photos (≥50 per domain) are still needed.
