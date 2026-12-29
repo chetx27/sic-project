@@ -1,0 +1,58 @@
+{
+  "category": "animals",
+  "class_names": [
+    "Butterfly",
+    "Cat",
+    "Chicken",
+    "Cow",
+    "Dog",
+    "Elephant",
+    "Horse",
+    "Sheep",
+    "Spider",
+    "Squirrel"
+  ],
+  "num_classes": 10,
+  "backbone": "mobilenet_v2",
+  "model_path": "/content/drive/MyDrive/sic-project-backup/models/classifiers/animals.keras",
+  "labels_path": "/content/drive/MyDrive/sic-project-backup/models/classifiers/animals_labels.json",
+  "history_path": "/content/drive/MyDrive/sic-project-backup/models/reports/animals/training_history.json",
+  "class_weights": {
+    "0": 1.000289,
+    "1": 0.988857,
+    "2": 1.003188,
+    "3": 1.017941,
+    "4": 0.991691,
+    "5": 1.017941,
+    "6": 1.000289,
+    "7": 1.000289,
+    "8": 0.988857,
+    "9": 0.991691
+  },
+  "unfrozen_layers_stage2": 23,
+  "training_seconds": 1002.88,
+  "config": {
+    "backbone": "mobilenet_v2",
+    "image_size": [
+      224,
+      224
+    ],
+    "batch_size": 8,
+    "seed": 42,
+    "stage1_epochs": 10,
+    "stage1_lr": 0.001,
+    "stage2_epochs": 5,
+    "stage2_lr": 1e-05,
+    "fine_tune_last_n": 35,
+    "dropout_rate": 0.3,
+    "head_dropout_rate": 0.2,
+    "dense_units": 256,
+    "label_smoothing": 0.05,
+    "early_stopping_patience": 5,
+    "reduce_lr_patience": 2,
+    "use_class_weights": true,
+    "export_tfjs": false,
+    "export_onnx": false,
+    "hf_repo_id": null
+  }
+}

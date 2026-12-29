@@ -1,0 +1,140 @@
+{
+  "category": "roads",
+  "evaluated_at": "2026-12-29T11:27:06.688784+00:00",
+  "num_samples": 225,
+  "class_names": [
+    "Cracks",
+    "Normal_Roads",
+    "Potholes"
+  ],
+  "accuracy": 0.6267,
+  "top3_accuracy": 1.0,
+  "macro_precision": 0.6439,
+  "macro_recall": 0.6267,
+  "macro_f1": 0.6268,
+  "weighted_precision": 0.6439,
+  "weighted_recall": 0.6267,
+  "weighted_f1": 0.6268,
+  "mean_confidence": 0.7736,
+  "mean_confidence_correct": 0.8138,
+  "mean_confidence_incorrect": 0.7061,
+  "ece": 0.16419,
+  "temperature_scaling": {
+    "optimal_temperature": 1.95,
+    "raw_ece": 0.16419,
+    "calibrated_ece": 0.02196,
+    "best_nll": 0.82595
+  },
+  "reliability_bins": [
+    {
+      "bin_start": 0.0,
+      "bin_end": 0.1,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.1,
+      "bin_end": 0.2,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.2,
+      "bin_end": 0.3,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.3,
+      "bin_end": 0.4,
+      "count": 1,
+      "avg_confidence": 0.3994,
+      "accuracy": 1.0
+    },
+    {
+      "bin_start": 0.4,
+      "bin_end": 0.5,
+      "count": 10,
+      "avg_confidence": 0.4659,
+      "accuracy": 0.6
+    },
+    {
+      "bin_start": 0.5,
+      "bin_end": 0.6,
+      "count": 35,
+      "avg_confidence": 0.5474,
+      "accuracy": 0.4
+    },
+    {
+      "bin_start": 0.6,
+      "bin_end": 0.7,
+      "count": 35,
+      "avg_confidence": 0.6523,
+      "accuracy": 0.5143
+    },
+    {
+      "bin_start": 0.7,
+      "bin_end": 0.8,
+      "count": 38,
+      "avg_confidence": 0.7565,
+      "accuracy": 0.5526
+    },
+    {
+      "bin_start": 0.8,
+      "bin_end": 0.9,
+      "count": 36,
+      "avg_confidence": 0.8624,
+      "accuracy": 0.6111
+    },
+    {
+      "bin_start": 0.9,
+      "bin_end": 1.0,
+      "count": 70,
+      "avg_confidence": 0.9603,
+      "accuracy": 0.8429
+    }
+  ],
+  "per_class": [
+    {
+      "class_name": "Cracks",
+      "precision": 0.7419,
+      "recall": 0.6133,
+      "f1": 0.6715,
+      "support": 75
+    },
+    {
+      "class_name": "Normal_Roads",
+      "precision": 0.6452,
+      "recall": 0.5333,
+      "f1": 0.5839,
+      "support": 75
+    },
+    {
+      "class_name": "Potholes",
+      "precision": 0.5446,
+      "recall": 0.7333,
+      "f1": 0.625,
+      "support": 75
+    }
+  ],
+  "confusion_matrix": [
+    [
+      46,
+      12,
+      17
+    ],
+    [
+      6,
+      40,
+      29
+    ],
+    [
+      10,
+      10,
+      55
+    ]
+  ]
+}

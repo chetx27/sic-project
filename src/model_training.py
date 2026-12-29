@@ -230,8 +230,8 @@ def train_category_model(
     reports_dir: Path | str = Path("models/reports"),
     config: Optional[TrainingConfig] = None,
 ) -> Dict[str, object]:
-    """Train a two-stage specialized classifier for a single category."""
-    import tensorflow as tf  # type: ignore
+
+    import tensorflow as tf
 
     from src.preprocessing import build_tf_datasets
 
@@ -244,6 +244,7 @@ def train_category_model(
     processed_path = Path(processed_dir)
     models_path = Path(models_dir)
     reports_path = Path(reports_dir) / category
+
     models_path.mkdir(parents=True, exist_ok=True)
     reports_path.mkdir(parents=True, exist_ok=True)
 
@@ -255,9 +256,11 @@ def train_category_model(
         seed=cfg.seed,
         label_mode="categorical",
     )
+
     num_classes = len(class_names)
 
     class_weights = None
+
     if cfg.use_class_weights:
         class_weights = compute_balanced_class_weights(
             processed_path / category / "train",
@@ -273,6 +276,7 @@ def train_category_model(
         label_smoothing=cfg.label_smoothing,
         include_internal_preprocessing=False,
     )
+
     model, base_model = build_classifier_model(
         num_classes=num_classes,
         config=model_cfg,
@@ -280,24 +284,42 @@ def train_category_model(
     )
 
     best_model_path = models_path / f"{category}.keras"
-    labels_path = models_path / f"{category}_labels.json"
-    _save_labels_file(labels_path, category, class_names, cfg.backbone, cfg.image_size)
 
-    def make_callbacks(stage_name: str):
+    stage1_best_path = models_path / f"{category}_stage1_best.keras"
+    stage2_best_path = models_path / f"{category}_stage2_best.keras"
+
+    # Remove old stage checkpoints from previous runs.
+    for path in (stage1_best_path, stage2_best_path):
+        if path.exists():
+            path.unlink()
+
+    labels_path = models_path / f"{category}_labels.json"
+
+    _save_labels_file(
+        labels_path,
+        category,
+        class_names,
+        cfg.backbone,
+        cfg.image_size,
+    )
+
+    def make_callbacks(stage_name: str, checkpoint_path: Path):
         return [
             tf.keras.callbacks.ModelCheckpoint(
-                filepath=str(best_model_path),
+                filepath=str(checkpoint_path),
                 monitor="val_accuracy",
                 mode="max",
                 save_best_only=True,
                 verbose=1,
             ),
+
             tf.keras.callbacks.EarlyStopping(
                 monitor="val_loss",
                 patience=cfg.early_stopping_patience,
                 restore_best_weights=True,
                 verbose=1,
             ),
+
             tf.keras.callbacks.ReduceLROnPlateau(
                 monitor="val_loss",
                 factor=0.3,
@@ -305,63 +327,152 @@ def train_category_model(
                 min_lr=1e-7,
                 verbose=1,
             ),
+
             tf.keras.callbacks.CSVLogger(
                 str(reports_path / f"{stage_name}_log.csv"),
                 append=False,
             ),
         ]
 
-    # Stage 1: Frozen backbone warm-up
-    compile_model(model, learning_rate=cfg.stage1_lr, label_smoothing=cfg.label_smoothing, num_classes=num_classes)
-    print(f"\n[{category.upper()}] Stage 1: Training head ({cfg.stage1_epochs} epochs, lr={cfg.stage1_lr})")
+    # ==========================================
+    # STAGE 1: Train classification head
+    # ==========================================
+
+    compile_model(
+        model,
+        learning_rate=cfg.stage1_lr,
+        label_smoothing=cfg.label_smoothing,
+        num_classes=num_classes,
+    )
+
+    print(
+        f"\n[{category.upper()}] Stage 1: "
+        f"Training head ({cfg.stage1_epochs} epochs)"
+    )
+
     hist1 = model.fit(
         train_ds,
         validation_data=val_ds,
         epochs=cfg.stage1_epochs,
         class_weight=class_weights,
-        callbacks=make_callbacks("stage1"),
+        callbacks=make_callbacks("stage1", stage1_best_path),
         verbose=1,
     )
 
-    # Stage 2: Selective fine-tuning
+    # ==========================================
+    # STAGE 2: Fine-tune pretrained backbone
+    # ==========================================
+
     hist2_dict = None
     unfrozen_layers = 0
+
     if cfg.stage2_epochs > 0:
+
         unfrozen_layers = unfreeze_for_fine_tuning(
             base_model,
             fine_tune_last_n=cfg.fine_tune_last_n,
             freeze_batch_norm=True,
         )
-        compile_model(model, learning_rate=cfg.stage2_lr, label_smoothing=cfg.label_smoothing, num_classes=num_classes)
-        print(
-            f"\n[{category.upper()}] Stage 2: Fine-tuning top {unfrozen_layers} layers "
-            f"({cfg.stage2_epochs} epochs, lr={cfg.stage2_lr})"
+
+        compile_model(
+            model,
+            learning_rate=cfg.stage2_lr,
+            label_smoothing=cfg.label_smoothing,
+            num_classes=num_classes,
         )
+
+        print(
+            f"\n[{category.upper()}] Stage 2: "
+            f"Fine-tuning {unfrozen_layers} layers"
+        )
+
         hist2 = model.fit(
             train_ds,
             validation_data=val_ds,
             epochs=cfg.stage2_epochs,
             class_weight=class_weights,
-            callbacks=make_callbacks("stage2"),
+            callbacks=make_callbacks("stage2", stage2_best_path),
             verbose=1,
         )
+
         hist2_dict = hist2.history
 
-    # Save merged history & metadata
-    merged_history = merge_training_histories(hist1.history, hist2_dict)
-    history_path = reports_path / "training_history.json"
-    history_path.write_text(json.dumps(merged_history, indent=2), encoding="utf-8")
+    # ==========================================
+    # SELECT BEST CHECKPOINT
+    # ==========================================
 
-    # Reload best checkpoint before optional export
+    stage1_best_acc = max(hist1.history["val_accuracy"])
+
+    stage2_best_acc = -1.0
+
+    if hist2_dict and stage2_best_path.exists():
+        stage2_best_acc = max(hist2_dict["val_accuracy"])
+
+    if stage2_best_acc > stage1_best_acc:
+
+        shutil.copy2(stage2_best_path, best_model_path)
+
+        print("\nSelected Stage 2 checkpoint.")
+
+    else:
+
+        shutil.copy2(stage1_best_path, best_model_path)
+
+        print("\nSelected Stage 1 checkpoint.")
+
+    print(
+        f"Best validation accuracy: "
+        f"{max(stage1_best_acc, stage2_best_acc):.4f}"
+    )
+
+    # ==========================================
+    # SAVE TRAINING HISTORY
+    # ==========================================
+
+    merged_history = merge_training_histories(
+        hist1.history,
+        hist2_dict,
+    )
+
+    history_path = reports_path / "training_history.json"
+
+    history_path.write_text(
+        json.dumps(merged_history, indent=2),
+        encoding="utf-8",
+    )
+
+    # ==========================================
+    # OPTIONAL EXPORTS
+    # ==========================================
+
     if cfg.export_tfjs:
+
         tfjs_dir = models_path.parent / "tfjs" / category
-        export_model_to_tfjs(best_model_path, tfjs_dir, labels_path=labels_path)
+
+        export_model_to_tfjs(
+            best_model_path,
+            tfjs_dir,
+            labels_path=labels_path,
+        )
 
     if cfg.export_onnx:
-        onnx_path = models_path.parent / "onnx" / f"{category}.onnx"
-        export_model_to_onnx(best_model_path, onnx_path)
 
-    elapsed_sec = round(time.perf_counter() - start_time, 2)
+        onnx_path = models_path.parent / "onnx" / f"{category}.onnx"
+
+        export_model_to_onnx(
+            best_model_path,
+            onnx_path,
+        )
+
+    # ==========================================
+    # SAVE TRAINING SUMMARY
+    # ==========================================
+
+    elapsed_sec = round(
+        time.perf_counter() - start_time,
+        2,
+    )
+
     summary = {
         "category": category,
         "class_names": class_names,
@@ -375,7 +486,12 @@ def train_category_model(
         "training_seconds": elapsed_sec,
         "config": asdict(cfg),
     }
-    (reports_path / "training_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+    (reports_path / "training_summary.json").write_text(
+        json.dumps(summary, indent=2),
+        encoding="utf-8",
+    )
+
     return summary
 
 

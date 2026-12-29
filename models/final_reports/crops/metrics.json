@@ -1,0 +1,125 @@
+{
+  "category": "crops",
+  "evaluated_at": "2026-12-29T10:43:00.631249+00:00",
+  "num_samples": 300,
+  "class_names": [
+    "Diseased",
+    "Healthy"
+  ],
+  "accuracy": 0.9667,
+  "top2_accuracy": 1.0,
+  "macro_precision": 0.9666,
+  "macro_recall": 0.9666,
+  "macro_f1": 0.9666,
+  "weighted_precision": 0.9667,
+  "weighted_recall": 0.9667,
+  "weighted_f1": 0.9667,
+  "mean_confidence": 0.9367,
+  "mean_confidence_correct": 0.9466,
+  "mean_confidence_incorrect": 0.6493,
+  "ece": 0.02999,
+  "temperature_scaling": {
+    "optimal_temperature": 0.6,
+    "raw_ece": 0.02999,
+    "calibrated_ece": 0.01073,
+    "best_nll": 0.08122
+  },
+  "reliability_bins": [
+    {
+      "bin_start": 0.0,
+      "bin_end": 0.1,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.1,
+      "bin_end": 0.2,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.2,
+      "bin_end": 0.3,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.3,
+      "bin_end": 0.4,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.4,
+      "bin_end": 0.5,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.5,
+      "bin_end": 0.6,
+      "count": 10,
+      "avg_confidence": 0.5349,
+      "accuracy": 0.6
+    },
+    {
+      "bin_start": 0.6,
+      "bin_end": 0.7,
+      "count": 10,
+      "avg_confidence": 0.6515,
+      "accuracy": 0.7
+    },
+    {
+      "bin_start": 0.7,
+      "bin_end": 0.8,
+      "count": 8,
+      "avg_confidence": 0.7484,
+      "accuracy": 0.75
+    },
+    {
+      "bin_start": 0.8,
+      "bin_end": 0.9,
+      "count": 33,
+      "avg_confidence": 0.8563,
+      "accuracy": 1.0
+    },
+    {
+      "bin_start": 0.9,
+      "bin_end": 1.0,
+      "count": 239,
+      "avg_confidence": 0.9828,
+      "accuracy": 0.9958
+    }
+  ],
+  "per_class": [
+    {
+      "class_name": "Diseased",
+      "precision": 0.9679,
+      "recall": 0.9679,
+      "f1": 0.9679,
+      "support": 156
+    },
+    {
+      "class_name": "Healthy",
+      "precision": 0.9653,
+      "recall": 0.9653,
+      "f1": 0.9653,
+      "support": 144
+    }
+  ],
+  "confusion_matrix": [
+    [
+      151,
+      5
+    ],
+    [
+      5,
+      139
+    ]
+  ]
+}

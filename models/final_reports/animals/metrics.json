@@ -1,0 +1,301 @@
+{
+  "category": "animals",
+  "evaluated_at": "2026-12-29T10:42:25.760123+00:00",
+  "num_samples": 745,
+  "class_names": [
+    "Butterfly",
+    "Cat",
+    "Chicken",
+    "Cow",
+    "Dog",
+    "Elephant",
+    "Horse",
+    "Sheep",
+    "Spider",
+    "Squirrel"
+  ],
+  "accuracy": 0.9678,
+  "top3_accuracy": 0.9893,
+  "macro_precision": 0.9679,
+  "macro_recall": 0.9676,
+  "macro_f1": 0.9677,
+  "weighted_precision": 0.968,
+  "weighted_recall": 0.9678,
+  "weighted_f1": 0.9678,
+  "mean_confidence": 0.9394,
+  "mean_confidence_correct": 0.9503,
+  "mean_confidence_incorrect": 0.6111,
+  "ece": 0.02853,
+  "temperature_scaling": {
+    "optimal_temperature": 0.8,
+    "raw_ece": 0.02853,
+    "calibrated_ece": 0.01274,
+    "best_nll": 0.13435
+  },
+  "reliability_bins": [
+    {
+      "bin_start": 0.0,
+      "bin_end": 0.1,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.1,
+      "bin_end": 0.2,
+      "count": 0,
+      "avg_confidence": 0.0,
+      "accuracy": 0.0
+    },
+    {
+      "bin_start": 0.2,
+      "bin_end": 0.3,
+      "count": 4,
+      "avg_confidence": 0.2632,
+      "accuracy": 0.25
+    },
+    {
+      "bin_start": 0.3,
+      "bin_end": 0.4,
+      "count": 5,
+      "avg_confidence": 0.3517,
+      "accuracy": 0.6
+    },
+    {
+      "bin_start": 0.4,
+      "bin_end": 0.5,
+      "count": 8,
+      "avg_confidence": 0.4606,
+      "accuracy": 0.625
+    },
+    {
+      "bin_start": 0.5,
+      "bin_end": 0.6,
+      "count": 17,
+      "avg_confidence": 0.5594,
+      "accuracy": 0.5882
+    },
+    {
+      "bin_start": 0.6,
+      "bin_end": 0.7,
+      "count": 19,
+      "avg_confidence": 0.6557,
+      "accuracy": 0.9474
+    },
+    {
+      "bin_start": 0.7,
+      "bin_end": 0.8,
+      "count": 20,
+      "avg_confidence": 0.7602,
+      "accuracy": 0.9
+    },
+    {
+      "bin_start": 0.8,
+      "bin_end": 0.9,
+      "count": 41,
+      "avg_confidence": 0.8651,
+      "accuracy": 0.9756
+    },
+    {
+      "bin_start": 0.9,
+      "bin_end": 1.0,
+      "count": 631,
+      "avg_confidence": 0.9837,
+      "accuracy": 0.9921
+    }
+  ],
+  "per_class": [
+    {
+      "class_name": "Butterfly",
+      "precision": 0.9868,
+      "recall": 1.0,
+      "f1": 0.9934,
+      "support": 75
+    },
+    {
+      "class_name": "Cat",
+      "precision": 1.0,
+      "recall": 0.9733,
+      "f1": 0.9865,
+      "support": 75
+    },
+    {
+      "class_name": "Chicken",
+      "precision": 0.96,
+      "recall": 0.973,
+      "f1": 0.9664,
+      "support": 74
+    },
+    {
+      "class_name": "Cow",
+      "precision": 0.9167,
+      "recall": 0.9041,
+      "f1": 0.9103,
+      "support": 73
+    },
+    {
+      "class_name": "Dog",
+      "precision": 0.9459,
+      "recall": 0.9333,
+      "f1": 0.9396,
+      "support": 75
+    },
+    {
+      "class_name": "Elephant",
+      "precision": 0.9861,
+      "recall": 0.9726,
+      "f1": 0.9793,
+      "support": 73
+    },
+    {
+      "class_name": "Horse",
+      "precision": 0.9231,
+      "recall": 0.96,
+      "f1": 0.9412,
+      "support": 75
+    },
+    {
+      "class_name": "Sheep",
+      "precision": 0.9863,
+      "recall": 0.96,
+      "f1": 0.973,
+      "support": 75
+    },
+    {
+      "class_name": "Spider",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 75
+    },
+    {
+      "class_name": "Squirrel",
+      "precision": 0.974,
+      "recall": 1.0,
+      "f1": 0.9868,
+      "support": 75
+    }
+  ],
+  "confusion_matrix": [
+    [
+      75,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      73,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      1,
+      0,
+      72,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      0,
+      1,
+      66,
+      2,
+      0,
+      4,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      2,
+      1,
+      70,
+      0,
+      2,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      0,
+      71,
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      72,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      72,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      75,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      75
+    ]
+  ]
+}

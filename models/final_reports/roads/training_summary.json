@@ -1,0 +1,44 @@
+{
+  "category": "roads",
+  "class_names": [
+    "Cracks",
+    "Normal_Roads",
+    "Potholes"
+  ],
+  "num_classes": 3,
+  "backbone": "mobilenet_v2",
+  "model_path": "/content/drive/MyDrive/sic-project-backup/models/experiments/roads_retry/classifiers/roads.keras",
+  "labels_path": "/content/drive/MyDrive/sic-project-backup/models/experiments/roads_retry/classifiers/roads_labels.json",
+  "history_path": "/content/drive/MyDrive/sic-project-backup/models/experiments/roads_retry/reports/roads/training_history.json",
+  "class_weights": {
+    "0": 0.999048,
+    "1": 0.999048,
+    "2": 1.00191
+  },
+  "unfrozen_layers_stage2": 23,
+  "training_seconds": 643.8,
+  "config": {
+    "backbone": "mobilenet_v2",
+    "image_size": [
+      224,
+      224
+    ],
+    "batch_size": 16,
+    "seed": 42,
+    "stage1_epochs": 20,
+    "stage1_lr": 0.001,
+    "stage2_epochs": 10,
+    "stage2_lr": 1e-05,
+    "fine_tune_last_n": 35,
+    "dropout_rate": 0.3,
+    "head_dropout_rate": 0.2,
+    "dense_units": 256,
+    "label_smoothing": 0.05,
+    "early_stopping_patience": 5,
+    "reduce_lr_patience": 2,
+    "use_class_weights": true,
+    "export_tfjs": false,
+    "export_onnx": false,
+    "hf_repo_id": null
+  }
+}

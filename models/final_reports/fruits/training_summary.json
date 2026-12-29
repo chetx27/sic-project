@@ -1,0 +1,46 @@
+{
+  "category": "fruits",
+  "class_names": [
+    "Apple",
+    "Banana",
+    "Mango",
+    "Orange"
+  ],
+  "num_classes": 4,
+  "backbone": "mobilenet_v2",
+  "model_path": "/content/drive/MyDrive/sic-project-backup/models/classifiers/fruits.keras",
+  "labels_path": "/content/drive/MyDrive/sic-project-backup/models/classifiers/fruits_labels.json",
+  "history_path": "/content/drive/MyDrive/sic-project-backup/models/reports/fruits/training_history.json",
+  "class_weights": {
+    "0": 0.904454,
+    "1": 1.002389,
+    "2": 1.187736,
+    "3": 0.948042
+  },
+  "unfrozen_layers_stage2": 23,
+  "training_seconds": 398.28,
+  "config": {
+    "backbone": "mobilenet_v2",
+    "image_size": [
+      224,
+      224
+    ],
+    "batch_size": 8,
+    "seed": 42,
+    "stage1_epochs": 10,
+    "stage1_lr": 0.001,
+    "stage2_epochs": 5,
+    "stage2_lr": 1e-05,
+    "fine_tune_last_n": 35,
+    "dropout_rate": 0.3,
+    "head_dropout_rate": 0.2,
+    "dense_units": 256,
+    "label_smoothing": 0.05,
+    "early_stopping_patience": 5,
+    "reduce_lr_patience": 2,
+    "use_class_weights": true,
+    "export_tfjs": false,
+    "export_onnx": false,
+    "hf_repo_id": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "category": "crops",
+  "backbone": "mobilenet_v2",
+  "image_size": [
+    224,
+    224
+  ],
+  "preprocessing": "mobilenet_v2_minus1_to_1",
+  "class_names": [
+    "Diseased",
+    "Healthy"
+  ],
+  "created_at": "2026-12-29T10:20:31.092120+00:00"
+}
