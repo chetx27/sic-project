@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = PROJECT_ROOT / "data" / "manifest.csv"
 
 UPSTREAM_INSTRUCTIONS = """
-Upstream sources (see docs/DATA_CARD.md):
+Upstream sources (see README.md):
   1. Roads (RDD2022, CC-BY-SA-4.0):
      https://github.com/sekilab/RoadDamageDetector
   2. Crops (PlantVillage, CC-BY-SA-3.0):
