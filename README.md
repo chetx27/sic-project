@@ -94,7 +94,7 @@ Measured via `scripts/benchmark_cnns.py` on **Apple Silicon MPS** (`224×224`, i
 | **ResNet50** | `23.51M` / `89.7 MB` | `39.7 / 67.7 ms` | `97.7%` (`0.9991`) | `56.6%` (`0.6583`) | `100.0%` (`1.0000`) | **`69.1%`** (`0.8173`) |
 | **DenseNet121** | `6.95M` / `26.5 MB` | `108.6 / 243.4 ms` | `95.7%` (`0.9983`) | `54.1%` (`0.5790`) | `100.0%` (`1.0000`) | `65.5%` (`0.8135`) |
 
-*Note: On `crops`, every frozen ImageNet CNN scores below the `71.0%` mean-RGB shortcut baseline (`54.1%–65.5%`). Full Stage-2 end-to-end fine-tuning requires GPU/Colab (`src/model_training.py`, `configs/*.json`).*
+*Note: On `crops`, every frozen ImageNet CNN scores below the `71.0%` mean-RGB shortcut baseline (`54.1%–65.5%`). Full Stage-2 end-to-end fine-tuning requires GPU/Colab (`src/model_training.py`).*
 
 ### Generalization Checks
 
@@ -207,9 +207,7 @@ sic-project/
 │   └── train_proper.py           # 5-model trainer, validator, temperature scaler & exporter
 ├── src/                          # Shared calibration, preprocessing, explanation & ONNX helpers
 ├── tests/                        # 39 pytest checks (leakage, calibration, preprocessing, pipeline)
-├── configs/                      # Reproducible domain configuration JSONs
-├── notebooks/                    # Exploratory & legacy training notebooks
-└── docs/                         # DATA_CARD.md, MODEL_CARD.md, ARCHITECTURE.md, DECISIONS.md
+└── notebooks/                    # Exploratory & legacy training notebooks
 ```
 
 ---
@@ -224,8 +222,6 @@ sic-project/
 | Fruits (non-`100×100`) | 496 | Mixed / unverified | **UNVERIFIED — exclude/replace before redistribution** |
 | Animals | 5,000 | Animals-10 (`alessiocorrado99/animals10`) | **UNVERIFIED per image** (Kaggle listing: GPL-2.0) |
 
-See [docs/DATA_CARD.md](docs/DATA_CARD.md), [docs/MODEL_CARD.md](docs/MODEL_CARD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/DECISIONS.md](docs/DECISIONS.md).
-
 ---
 
 ## Honest Limitations
@@ -235,5 +231,5 @@ See [docs/DATA_CARD.md](docs/DATA_CARD.md), [docs/MODEL_CARD.md](docs/MODEL_CARD
 - **Roads (`68.2%` fusion_mlp; `69.1%` ResNet50) and Crops (`72.1%`; `68.3%` shared-species)** remain close to trivial shortcut accuracy (`64.6%` metadata, `71.0%` mean RGB) and generalize poorly across unseen countries (`16.8%`–`33.7%` LOCO). Outputs are **not** professional road engineering inspections or agronomic diagnoses.
 - **Fruits (`100.0%`)** reflects the committed split where `75.2%` of images are `100×100` cut-outs; held-out real-world field phone photos (≥50 per domain) are still needed.
 - **Animals-10** per-image rights remain unverified.
-- **Raw images tracked historically:** `.git` is `~1.4 GB` because `dataset/raw/` was committed early. Removal from future commits (`git rm -r --cached dataset/raw`) is pending explicit sign-off so collaborator history stays intact.
+- **Raw images tracked historically:** `dataset/raw/` has been untracked from `main`, though historical commits still retain it unless history is explicitly rewritten.
 - **Previous web prototype:** The earlier Next.js/TypeScript app (`web/`) was removed at user request and remains preserved in Git history at `512e858d`.
