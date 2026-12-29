@@ -30,24 +30,23 @@ DEFAULT_MODELS: Dict[str, str] = {
 
 DEFAULT_DOMAIN_PROMPTS: Dict[str, List[str]] = {
     "animals": [
-        "a photo of an animal",
-        "wildlife photography of a mammal, bird, spider, or butterfly",
-        "a close-up of a dog, cat, cow, horse, sheep, chicken, squirrel, or elephant",
+        "a dog", "a cat", "a chicken", "a cow", "an elephant",
+        "a horse", "a sheep", "a spider", "a squirrel", "a butterfly",
     ],
     "crops": [
-        "a close-up photo of a plant leaf showing crop health or disease",
-        "agricultural crop leaf with spots, blight, or healthy green foliage",
-        "a botanical photo of a single plant leaf",
+        "a healthy green plant leaf",
+        "a diseased plant leaf",
+        "a leaf with brown spots",
+        "a leaf with yellow spots",
+        "a plant leaf with blight",
     ],
     "fruits": [
-        "a photo of fresh fruit such as apple, banana, mango, or orange",
-        "ripe whole fruit on a clean or natural background",
-        "close-up of edible orchard fruit",
+        "an apple", "a banana", "a mango", "an orange",
     ],
     "roads": [
-        "a photo of a road surface with asphalt cracks or potholes",
-        "street pavement condition showing normal road, crack, or pothole",
-        "damaged highway asphalt road surface",
+        "a road with cracks",
+        "a normal road",
+        "a road with potholes",
     ],
 }
 

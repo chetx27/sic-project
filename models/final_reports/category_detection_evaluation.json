@@ -1,0 +1,52 @@
+{
+    "model": "google/siglip-base-patch16-224",
+    "method": "Zero-shot image classification",
+    "evaluation_date": "2026-12-29",
+    "dataset_split": "test",
+    "sample_size": 80,
+    "thresholds": {
+        "min_confidence": 0.001,
+        "min_margin": 0.001
+    },
+    "overall": {
+        "accepted": 71,
+        "rejected": 9,
+        "correctly_routed": 71,
+        "routing_accuracy": 0.8875,
+        "accepted_prediction_accuracy": 1.0
+    },
+    "category_results": {
+        "animals": {
+            "total": 20,
+            "accepted": 13,
+            "rejected": 7,
+            "correctly_routed": 13,
+            "accepted_accuracy": 1.0
+        },
+        "crops": {
+            "total": 20,
+            "accepted": 20,
+            "rejected": 0,
+            "correctly_routed": 20,
+            "accepted_accuracy": 1.0
+        },
+        "fruits": {
+            "total": 20,
+            "accepted": 19,
+            "rejected": 1,
+            "correctly_routed": 19,
+            "accepted_accuracy": 1.0
+        },
+        "roads": {
+            "total": 20,
+            "accepted": 19,
+            "rejected": 1,
+            "correctly_routed": 19,
+            "accepted_accuracy": 1.0
+        }
+    },
+    "limitations": [
+        "Evaluation used 80 images (20 per category).",
+        "Out-of-domain rejection has not been independently evaluated."
+    ]
+}
