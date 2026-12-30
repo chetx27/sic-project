@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldLens Pointer Highlight</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080909 !important;
+      background-color: #080909 !important;
+      font-family: 'Inter Tight', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      color-scheme: dark;
+      overflow: hidden;
+    }
+
+    .head {
+      --bg: #080909;
+      --ink: #F4F2EC;
+      --ink-2: #C9CBC3;
+      --muted: #9A9D96;
+      --lime: #D7F36A;
+      --line: rgba(244, 242, 236, 0.11);
+      --rect-border: #e5e5e5; /* dark:border-neutral-200 */
+      --pointer-color: #3b82f6; /* text-blue-500 */
+
+      padding: 20px 2px 26px 2px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+    }
+    .head.light {
+      --bg: #fafafa;
+      --ink: #171717;
+      --ink-2: #404040;
+      --muted: #525252;
+      --lime: #365314;
+      --line: rgba(0, 0, 0, 0.12);
+      --rect-border: #262626; /* border-neutral-800 */
+      padding: 20px 18px 26px 18px;
+    }
+
+    .eyebrow {
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--lime);
+      margin-bottom: 8px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(2rem, 4.2vw, 3.15rem);
+      font-weight: 600;
+      letter-spacing: -0.036em;
+      line-height: 1.18;
+      color: var(--ink);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.24em;
+    }
+
+    /* ── Aceternity PointerHighlight container ──────────────────────── */
+    .ph-container {
+      position: relative;
+      display: inline-block;
+      width: fit-content;
+      padding: 0 0.18em 0.04em 0.18em;
+      margin: 0 0.04em;
+      cursor: pointer;
+    }
+    .ph-text {
+      position: relative;
+      z-index: 1;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      font-weight: 400;
+      color: var(--ink-2);
+    }
+
+    .ph-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      transform-origin: top left;
+      opacity: 0;
+      transform: scale(0.95);
+    }
+
+    .ph-rect {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      border: 1px solid var(--rect-border);
+    }
+
+    .ph-pointer-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      opacity: 0;
+      transform: translate(0px, 0px) rotate(-90deg);
+      transform-origin: center;
+      color: var(--pointer-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ph-pointer-wrap svg {
+      width: 20px; /* h-5 w-5 */
+      height: 20px;
+      display: block;
+    }
+
+    .sub {
+      margin: 14px 0 0 0;
+      font-size: 0.94rem;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 600px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      align-self: flex-start;
+    }
+    .ctrl-btn {
+      appearance: none;
+      background: #141615;
+      color: #F4F2EC;
+      border: 1px solid rgba(244, 242, 236, 0.2);
+      border-radius: 2px;
+      padding: 5px 10px;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease;
+    }
+    .head.light .ctrl-btn {
+      background: #ffffff;
+      color: #171717;
+      border-color: rgba(0, 0, 0, 0.18);
+    }
+    .ctrl-btn:hover,
+    .ctrl-btn:focus-visible {
+      border-color: #D7F36A;
+      color: #D7F36A;
+      outline: none;
+    }
+    .head.light .ctrl-btn:hover,
+    .head.light .ctrl-btn:focus-visible {
+      border-color: #171717;
+      color: #171717;
+    }
+
+    @media (max-width: 640px) {
+      .head { padding: 16px 2px 28px 2px; }
+      .head.light { padding: 16px 12px 28px 12px; }
+      .ph-pointer-wrap svg { width: 17px; height: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="head" id="head">
+    <div style="min-width: 0; flex: 1 1 320px;">
+      <div class="eyebrow" id="eyebrow">Empirical Lab · Weights &amp; Audits</div>
+      <h1 class="title">
+        <span id="prefix">Measured</span>
+        <span class="ph-container" id="ph-box" title="Click to replay highlight">
+          <span class="ph-text" id="highlight">signal</span>
+          <span class="ph-overlay" id="ph-overlay" aria-hidden="true">
+            <span class="ph-rect" id="ph-rect"></span>
+            <span class="ph-pointer-wrap" id="ph-pointer">
+              <svg
+                stroke="currentColor"
+                fill="currentColor"
+                stroke-width="1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 16 16"
+                height="1em"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path d="M14.082 2.182a.5.5 0 0 1 .103.557L8.528 15.467a.5.5 0 0 1-.917-.007L5.57 10.694.803 8.652a.5.5 0 0 1-.006-.916l12.728-5.657a.5.5 0 0 1 .556.103z"></path>
+              </svg>
+            </span>
+          </span>
+        </span>
+        <span id="suffix">vs. shortcuts.</span>
+      </h1>
+      <p class="sub" id="sub">
+        Quantitative inspection of active weights, real accuracy gaps above trivial baselines,
+        confidence-gating trade-offs, and manifest provenance.
+      </p>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="ctrl-btn" id="btn-replay" title="Replay highlight animation">Replay</button>
+      <button type="button" class="ctrl-btn" id="btn-theme" title="Toggle light or dark header">Light</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const headEl = document.getElementById("head");
+      const eyebrowEl = document.getElementById("eyebrow");
+      const prefixEl = document.getElementById("prefix");
+      const highlightEl = document.getElementById("highlight");
+      const suffixEl = document.getElementById("suffix");
+      const subEl = document.getElementById("sub");
+      const boxEl = document.getElementById("ph-box");
+      const overlayEl = document.getElementById("ph-overlay");
+      const rectEl = document.getElementById("ph-rect");
+      const pointerEl = document.getElementById("ph-pointer");
+      const btnReplay = document.getElementById("btn-replay");
+      const btnTheme = document.getElementById("btn-theme");
+
+      const reduceMotionQuery = window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+      function isReducedMotion() {
+        return !!(reduceMotionQuery && reduceMotionQuery.matches);
+      }
+
+      let dims = { width: 0, height: 0 };
+      let anims = [];
+      let hasPlayed = false;
+      let lastFrameH = 0;
+
+      function send(type, payload) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, payload || {}),
+          "*"
+        );
+      }
+
+      function reportHeight() {
+        const h = Math.ceil(headEl.getBoundingClientRect().height) + 12;
+        if (h > 60 && h !== lastFrameH) {
+          lastFrameH = h;
+          send("streamlit:setFrameHeight", { height: h });
+        }
+      }
+
+      function cancelAnims() {
+        while (anims.length) {
+          const a = anims.pop();
+          try { a.cancel(); } catch (_) { /* ignore */ }
+        }
+      }
+
+      function measure() {
+        const r = boxEl.getBoundingClientRect();
+        dims = { width: Math.round(r.width), height: Math.round(r.height) };
+      }
+
+      function setFinalStatic() {
+        cancelAnims();
+        overlayEl.style.opacity = "1";
+        overlayEl.style.transform = "scale(1)";
+        rectEl.style.width = dims.width + "px";
+        rectEl.style.height = dims.height + "px";
+        pointerEl.style.opacity = "1";
+        pointerEl.style.transform = `translate(${dims.width + 4}px, ${dims.height + 4}px) rotate(-90deg)`;
+      }
+
+      function playHighlight() {
+        measure();
+        if (dims.width <= 0 || dims.height <= 0) return;
+
+        if (isReducedMotion()) {
+          setFinalStatic();
+          return;
+        }
+
+        cancelAnims();
+
+        // Outer overlay: opacity 0 -> 1, scale 0.95 -> 1 (0.5s ease-out, origin top left)
+        anims.push(
+          overlayEl.animate(
+            [
+              { opacity: 0, transform: "scale(0.95)" },
+              { opacity: 1, transform: "scale(1)" },
+            ],
+            { duration: 500, easing: "ease-out", fill: "forwards" }
+          )
+        );
+
+        // Rectangle border: width 0 -> w, height 0 -> h (1s ease-in-out)
+        anims.push(
+          rectEl.animate(
+            [
+              { width: "0px", height: "0px" },
+              { width: dims.width + "px", height: dims.height + "px" },
+            ],
+            { duration: 1000, easing: "ease-in-out", fill: "forwards" }
+          )
+        );
+
+        // Pointer cursor: opacity 0 -> 1 (0.1s), slide to (w+4, h+4) rotated -90deg (1s ease-in-out)
+        anims.push(
+          pointerEl.animate(
+            [
+              { opacity: 0 },
+              { opacity: 1 },
+            ],
+            { duration: 100, easing: "ease-in-out", fill: "forwards" }
+          )
+        );
+        anims.push(
+          pointerEl.animate(
+            [
+              { transform: "translate(0px, 0px) rotate(-90deg)" },
+              { transform: `translate(${dims.width + 4}px, ${dims.height + 4}px) rotate(-90deg)` },
+            ],
+            { duration: 1000, easing: "ease-in-out", fill: "forwards" }
+          )
+        );
+      }
+
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+          measure();
+          if (hasPlayed) setFinalStatic();
+          reportHeight();
+        }).observe(boxEl);
+        new ResizeObserver(reportHeight).observe(headEl);
+      }
+
+      if (window.IntersectionObserver) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && !hasPlayed) {
+              hasPlayed = true;
+              playHighlight();
+            }
+          });
+        }, { threshold: 0.2 });
+        io.observe(boxEl);
+      }
+
+      boxEl.addEventListener("click", () => {
+        hasPlayed = true;
+        playHighlight();
+      });
+      btnReplay.addEventListener("click", () => {
+        hasPlayed = true;
+        playHighlight();
+      });
+      btnTheme.addEventListener("click", () => {
+        const toLight = !headEl.classList.contains("light");
+        headEl.classList.toggle("light", toLight);
+        btnTheme.textContent = toLight ? "Dark" : "Light";
+        reportHeight();
+      });
+
+      window.addEventListener("resize", reportHeight);
+
+      window.addEventListener("message", (e) => {
+        if (!e.data || e.data.type !== "streamlit:render") return;
+        const a = e.data.args || {};
+        if (a.eyebrow) eyebrowEl.textContent = String(a.eyebrow);
+        if (a.prefix !== undefined) prefixEl.textContent = String(a.prefix);
+        if (a.highlight) highlightEl.textContent = String(a.highlight);
+        if (a.suffix !== undefined) suffixEl.textContent = String(a.suffix);
+        if (a.subtitle) subEl.textContent = String(a.subtitle);
+        const toLight = a.theme === "light";
+        headEl.classList.toggle("light", toLight);
+        btnTheme.textContent = toLight ? "Dark" : "Light";
+        reportHeight();
+        if (!hasPlayed) {
+          hasPlayed = true;
+          requestAnimationFrame(playHighlight);
+        }
+      });
+
+      send("streamlit:componentReady", { apiVersion: 1 });
+      reportHeight();
+      setTimeout(() => {
+        if (!hasPlayed) {
+          hasPlayed = true;
+          playHighlight();
+          reportHeight();
+        }
+      }, 200);
+    })();
+  </script>
+</body>
+</html>
