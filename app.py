@@ -1128,6 +1128,8 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
         'section[data-testid="stMain"] { background: transparent !important; background-color: transparent !important; }'
         '.block-container .stElementContainer { position: relative; z-index: 1; }'
         '.block-container .stElementContainer:has(#fl-studio-watermark),'
+        '.block-container .stElementContainer:has(#fl-studio-watermark) > div,'
+        '.block-container .stElementContainer:has(#fl-studio-watermark) div[data-testid="stMarkdownContainer"],'
         '.block-container .stElementContainer:has(iframe[title="fieldlens.components.fieldlens_text_hover_effect"]) {'
         ' position: static !important; z-index: auto !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }'
         '.block-container .stElementContainer:has(iframe[title="fieldlens.components.fieldlens_text_hover_effect"]) iframe {'

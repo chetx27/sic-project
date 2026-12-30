@@ -135,6 +135,7 @@ header[data-testid="stHeader"] button:hover {
 }
 
 .block-container {
+  position: relative;
   max-width: 1380px;
   padding: 2.25rem 2rem 4rem 2rem !important;
 }
@@ -1071,15 +1072,23 @@ div[data-testid="stImage"] img {
 
 /* Studio camouflaged SVG outline watermark (Aceternity Text Hover Effect) */
 #fl-studio-watermark {
-  position: fixed;
-  top: clamp(92px, 14vh, 170px);
+  position: absolute;
+  top: clamp(118px, 12vw, 152px);
   left: 50%;
   transform: translateX(-50%);
   width: min(760px, 86vw);
-  max-height: 46vh;
+  max-height: 280px;
+  overflow: hidden;
   z-index: 0;
   pointer-events: none;
   user-select: none;
+}
+@media (max-width: 780px) {
+  #fl-studio-watermark {
+    top: 158px;
+    width: min(440px, 90vw);
+    max-height: 180px;
+  }
 }
 #fl-studio-watermark svg {
   display: block;
