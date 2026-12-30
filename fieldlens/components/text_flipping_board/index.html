@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldLens Split-Flap Board</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080909 !important;
+      background-color: #080909 !important;
+      font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
+      color-scheme: dark;
+      overflow: hidden;
+    }
+
+    .stage {
+      width: 100%;
+      padding: 6px 2px 10px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* ── Board container (dark default, light mode supported) ───────── */
+    .board {
+      position: relative;
+      width: 100%;
+      max-width: 768px; /* max-w-3xl */
+      margin: 0 auto;
+      padding: 8px; /* p-2 */
+      border-radius: 12px; /* rounded-xl */
+      background: #171717; /* dark:bg-neutral-900 */
+      border: 1px solid rgba(244, 242, 236, 0.08);
+      box-shadow: 0 20px 70px -15px rgba(0, 0, 0, 0.6);
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    @media (min-width: 768px) {
+      .board {
+        padding: 16px; /* md:p-4 */
+        border-radius: 16px; /* md:rounded-2xl */
+      }
+    }
+    .board.light {
+      background: #f5f5f5; /* bg-neutral-100 */
+      border-color: rgba(0, 0, 0, 0.08);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(22, minmax(0, 1fr));
+      gap: 1px; /* gap-px */
+    }
+    @media (min-width: 768px) {
+      .grid { gap: 3px; /* md:gap-[3px] */ }
+    }
+
+    /* ── Individual Split-Flap Cell ─────────────────────────────────── */
+    .cell {
+      --top-bg: #171717; /* dark:bg-neutral-900 */
+      --bot-bg: #171717;
+      --fg: #ffffff;
+      --flap-top-bg: #262626; /* dark:bg-neutral-800 */
+      --flap-fg: #ffffff;
+      --border: #000000;
+      --split: rgba(0, 0, 0, 0.5);
+      --stripe-color: #000000;
+      --stripe-opacity: 1;
+      --static-grad: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 60%);
+      --top-grad: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 1));
+      --bot-grad: linear-gradient(to top, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.6));
+
+      display: flex;
+      flex-direction: column;
+      aspect-ratio: 3 / 6;
+      overflow: hidden;
+      border-radius: 2px;
+      border: 1px solid var(--border);
+      background: var(--top-bg);
+    }
+    @media (min-width: 768px) {
+      .cell {
+        border-radius: 3px;
+        border-width: 2px;
+      }
+    }
+    .board.light .cell {
+      --top-bg: rgba(229, 229, 229, 0.8); /* bg-neutral-200/80 */
+      --bot-bg: rgba(229, 229, 229, 0.8);
+      --fg: #262626; /* text-neutral-800 */
+      --flap-top-bg: #f5f5f5; /* bg-neutral-100 */
+      --flap-fg: #262626;
+      --border: #d4d4d4; /* border-neutral-300 */
+      --split: rgba(163, 163, 163, 0.5); /* bg-neutral-400/50 */
+      --stripe-color: #a3a3a3; /* text-neutral-400 */
+      --stripe-opacity: 0.2;
+      --static-grad: linear-gradient(to bottom, rgba(255, 255, 255, 0.8), transparent 60%);
+      --top-grad: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 1));
+      --bot-grad: linear-gradient(to top, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.6));
+    }
+
+    .cell.is-color {
+      background: var(--tile-hex, #fafafa);
+    }
+    .cell.is-color .flap-area,
+    .cell.is-color .stripes {
+      display: none;
+    }
+    .cell-color-face {
+      display: none;
+      width: 100%;
+      height: 100%;
+      background: var(--tile-hex, #fafafa);
+    }
+    .cell.is-color .cell-color-face {
+      display: block;
+    }
+
+    .flap-area {
+      position: relative;
+      flex: 1;
+      perspective: 100px; /* perspective-dramatic */
+      transform-style: preserve-3d;
+    }
+
+    .hinge {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    @media (min-width: 768px) {
+      .hinge { display: flex; }
+    }
+    .hinge-notch-l {
+      height: 50%;
+      width: 1px;
+      background: var(--border);
+      border-top-right-radius: 2px;
+      border-bottom-right-radius: 2px;
+    }
+    .hinge-bar {
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .hinge-notch-r {
+      height: 50%;
+      width: 1px;
+      background: var(--border);
+      border-top-left-radius: 2px;
+      border-bottom-left-radius: 2px;
+    }
+
+    .half {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: calc(50% - 0.5px);
+      overflow: hidden;
+    }
+    .half-top {
+      top: 0;
+      border-top-left-radius: 3px;
+      border-top-right-radius: 3px;
+    }
+    .half-bottom {
+      bottom: 0;
+      border-bottom-left-radius: 3px;
+      border-bottom-right-radius: 3px;
+    }
+
+    .static-top { background: var(--top-bg); }
+    .static-bottom { background: var(--bot-bg); }
+
+    .flap-top {
+      z-index: 10;
+      background: var(--flap-top-bg);
+      transform-origin: bottom center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transform-style: preserve-3d;
+      visibility: hidden;
+      will-change: transform;
+    }
+    .flap-bottom {
+      z-index: 10;
+      background: var(--bot-bg);
+      transform-origin: top center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transform-style: preserve-3d;
+      visibility: hidden;
+      will-change: transform;
+    }
+
+    .glyph {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 200%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace;
+      font-weight: 700;
+      letter-spacing: 0.025em;
+      font-size: clamp(6px, 2vw, 22px);
+      line-height: 1;
+      user-select: none;
+    }
+    .glyph-top { top: 0; }
+    .glyph-bottom { bottom: 0; }
+    .static-top .glyph,
+    .static-bottom .glyph,
+    .flap-bottom .glyph { color: var(--fg); }
+    .flap-top .glyph { color: var(--flap-fg); }
+
+    .shade {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .static-shade { background: var(--static-grad); }
+    .flap-top-shade { background: var(--top-grad); }
+    .flap-bot-shade { background: var(--bot-grad); }
+
+    .split-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      z-index: 20;
+      height: 1px;
+      transform: translateY(-0.5px);
+      background: var(--split);
+      pointer-events: none;
+    }
+
+    .stripes {
+      height: 8px;
+      width: 100%;
+      color: var(--stripe-color);
+      opacity: var(--stripe-opacity);
+      background-image: repeating-linear-gradient(
+        to bottom,
+        currentColor 0,
+        currentColor 1px,
+        transparent 1px,
+        transparent 0.15rem
+      );
+      -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 50%, transparent 100%);
+      mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 50%, transparent 100%);
+    }
+    @media (min-width: 768px) {
+      .stripes {
+        height: 16px;
+        background-image: repeating-linear-gradient(
+          to bottom,
+          currentColor 0,
+          currentColor 1px,
+          transparent 1px,
+          transparent 0.2rem
+        );
+      }
+    }
+
+    /* ── Interactive controls bar below board ───────────────────────── */
+    .controls {
+      width: 100%;
+      max-width: 768px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 2px;
+    }
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      appearance: none;
+      background: #141615;
+      color: #F4F2EC;
+      border: 1px solid rgba(244, 242, 236, 0.18);
+      border-radius: 2px;
+      padding: 6px 11px;
+      min-height: 34px;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+    }
+    .ctrl-btn:hover,
+    .ctrl-btn:focus-visible {
+      border-color: #D7F36A;
+      color: #D7F36A;
+      background: rgba(215, 243, 106, 0.08);
+      outline: none;
+    }
+    .ctrl-btn.accent {
+      background: #D7F36A;
+      color: #080909;
+      border-color: #D7F36A;
+      font-weight: 600;
+    }
+    .ctrl-btn.accent:hover,
+    .ctrl-btn.accent:focus-visible {
+      background: #E4F88D;
+      color: #080909;
+    }
+    .counter {
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: #9A9D96;
+      padding: 0 4px;
+      min-width: 52px;
+      text-align: center;
+    }
+
+    .custom-form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 220px;
+      max-width: 340px;
+    }
+    .custom-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 34px;
+      padding: 6px 10px;
+      background: #111312;
+      color: #F4F2EC;
+      border: 1px solid rgba(244, 242, 236, 0.18);
+      border-radius: 2px;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      outline: none;
+      transition: border-color 0.16s ease;
+    }
+    .custom-input::placeholder { color: #9A9D96; }
+    .custom-input:focus { border-color: #D7F36A; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 560px) {
+      .controls { flex-direction: column; align-items: stretch; }
+      .btn-row { justify-content: space-between; }
+      .custom-form { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="board" id="board" role="region" aria-label="Split-flap message board">
+      <div class="grid" id="grid" aria-hidden="true"></div>
+      <div class="sr-only" id="live-text" aria-live="polite"></div>
+    </div>
+
+    <div class="controls" id="controls">
+      <div class="btn-row">
+        <button type="button" class="ctrl-btn" id="btn-prev" title="Previous message">Prev</button>
+        <button type="button" class="ctrl-btn" id="btn-toggle" title="Pause or resume cycling">Pause</button>
+        <button type="button" class="ctrl-btn" id="btn-next" title="Next message">Next</button>
+        <span class="counter" id="counter">01 / 01</span>
+        <button type="button" class="ctrl-btn" id="btn-theme" title="Toggle light or dark board">Light</button>
+      </div>
+      <form class="custom-form" id="custom-form">
+        <label class="sr-only" for="custom-input">Type custom message for the flipping board</label>
+        <input
+          class="custom-input"
+          id="custom-input"
+          type="text"
+          maxlength="132"
+          placeholder="Type anything to flip…"
+          autocomplete="off"
+        />
+        <button type="submit" class="ctrl-btn accent">Flip</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const FLAP_CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$()-+&=;:'\"%,./?°";
+      const BOARD_ROWS = 6;
+      const BOARD_COLS = 22;
+
+      const BASE_COL_DELAY = 30;
+      const BASE_ROW_DELAY = 20;
+      const BASE_STEP_MS = 55;
+      const BASE_FLIP_S = 0.35;
+      const BASE_TOTAL_S =
+        ((BOARD_COLS - 1) * BASE_COL_DELAY +
+          (BOARD_ROWS - 1) * BASE_ROW_DELAY +
+          8 * BASE_STEP_MS) /
+        1000;
+
+      // Exact Tailwind palette accents from the Aceternity source
+      const ACCENT_COLORS = [
+        { top: "#dc2626", bottom: "#b91c1c", text: "#ffffff" }, // red-600/700
+        { top: "#f97316", bottom: "#ea580c", text: "#ffffff" }, // orange-500/600
+        { top: "#facc15", bottom: "#eab308", text: "#171717" }, // yellow-400/500
+        { top: "#16a34a", bottom: "#15803d", text: "#ffffff" }, // green-600/700
+        { top: "#2563eb", bottom: "#1d4ed8", text: "#ffffff" }, // blue-600/700
+        { top: "#7c3aed", bottom: "#6d28d9", text: "#ffffff" }, // violet-600/700
+        { top: "#ffffff", bottom: "#f5f5f5", text: "#171717" }, // white/neutral-100
+      ];
+
+      const COLOR_MAP = {
+        "{R}": "#D32F2F",
+        "{O}": "#F57C00",
+        "{Y}": "#FBC02D",
+        "{G}": "#43A047",
+        "{B}": "#1E88E5",
+        "{V}": "#8E24AA",
+        "{W}": "#FAFAFA",
+      };
+
+      const DEFAULT_MESSAGES = [
+        "UPLOAD ANY PHOTO.\n{G}{Y}{B}{R}{O}{V}\nCHECK FOR YOURSELF!",
+        "19 TRAINED CLASSES.\n267 OPEN CONCEPTS.\nZERO GUESSWORK.",
+        "DOG. PARROT. MANGO.\nCRACKED ROAD. LEAF.\nTRY ANYTHING.",
+        "TWO AI ENGINES.\nONE HONEST VERDICT.\nMODEL DEBATE READY.",
+        "DROP A PHOTO ABOVE\nSEE WHERE THE AI\nACTUALLY LOOKS.",
+      ];
+
+      const reduceMotionQuery = window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+      function isReducedMotion() {
+        return !!(reduceMotionQuery && reduceMotionQuery.matches);
+      }
+
+      const stage = document.getElementById("stage");
+      const boardEl = document.getElementById("board");
+      const gridEl = document.getElementById("grid");
+      const liveText = document.getElementById("live-text");
+      const counterEl = document.getElementById("counter");
+      const btnPrev = document.getElementById("btn-prev");
+      const btnToggle = document.getElementById("btn-toggle");
+      const btnNext = document.getElementById("btn-next");
+      const btnTheme = document.getElementById("btn-theme");
+      const customForm = document.getElementById("custom-form");
+      const customInput = document.getElementById("custom-input");
+
+      let messages = DEFAULT_MESSAGES.slice();
+      let msgIdx = 0;
+      let durationS = BASE_TOTAL_S;
+      let intervalMs = 6000;
+      let paused = isReducedMotion();
+      let isCustomActive = false;
+      let cycleTimer = null;
+      let lastSignature = "";
+      let lastFrameH = 0;
+
+      function send(type, payload) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, payload || {}),
+          "*"
+        );
+      }
+
+      function reportHeight() {
+        const h = Math.ceil(stage.getBoundingClientRect().height) + 8;
+        if (h > 40 && h !== lastFrameH) {
+          lastFrameH = h;
+          send("streamlit:setFrameHeight", { height: h });
+        }
+      }
+
+      function displayChar(ch) {
+        return ch === " " ? "\u00A0" : ch;
+      }
+
+      // ── Exact Word Wrap & Row Parser from reference ────────────────
+      function parseRow(row) {
+        const cells = [];
+        let i = 0;
+        while (i < row.length) {
+          if (row[i] === "{" && i + 2 < row.length && row[i + 2] === "}") {
+            const code = row.substring(i, i + 3);
+            if (COLOR_MAP[code]) {
+              cells.push({ type: "color", hex: COLOR_MAP[code] });
+              i += 3;
+              continue;
+            }
+          }
+          cells.push({ type: "char", value: row[i] });
+          i++;
+        }
+        return cells;
+      }
+
+      function wrapParagraph(paragraph, maxCols) {
+        const lines = [];
+        const words = paragraph.split(/[ \t]+/).filter(Boolean);
+        let currentLine = "";
+        for (const word of words) {
+          if (word.length > maxCols) {
+            if (currentLine) {
+              lines.push(currentLine);
+              currentLine = "";
+            }
+            lines.push(word.slice(0, maxCols));
+            continue;
+          }
+          if (!currentLine) {
+            currentLine = word;
+          } else if (currentLine.length + 1 + word.length <= maxCols) {
+            currentLine += " " + word;
+          } else {
+            lines.push(currentLine);
+            currentLine = word;
+          }
+        }
+        if (currentLine) lines.push(currentLine);
+        return lines;
+      }
+
+      function wrapText(input, maxCols) {
+        return input
+          .split("\n")
+          .flatMap((paragraph) =>
+            paragraph.trim() === "" ? [""] : wrapParagraph(paragraph, maxCols)
+          );
+      }
+
+      function buildBoardGrid(text) {
+        const grid = Array.from({ length: BOARD_ROWS }, () =>
+          Array.from({ length: BOARD_COLS }, () => ({ type: "char", value: " " }))
+        );
+        if (text) {
+          const lines = wrapText(text, BOARD_COLS).slice(0, BOARD_ROWS);
+          const startRow = Math.max(0, Math.floor((BOARD_ROWS - lines.length) / 2));
+          lines.forEach((line, i) => {
+            const r = startRow + i;
+            if (r >= BOARD_ROWS) return;
+            const parsed = parseRow(line);
+            const startCol = Math.max(0, Math.floor((BOARD_COLS - parsed.length) / 2));
+            parsed.forEach((cell, c) => {
+              if (startCol + c < BOARD_COLS) {
+                grid[r][startCol + c] = cell;
+              }
+            });
+          });
+        }
+        return grid;
+      }
+
+      // ── DOM Cell Factory (reuses nodes for 60fps mobile perf) ──────
+      const cellStates = [];
+
+      function createCell(r, c) {
+        const el = document.createElement("div");
+        el.className = "cell";
+
+        const colorFace = document.createElement("div");
+        colorFace.className = "cell-color-face";
+
+        const flapArea = document.createElement("div");
+        flapArea.className = "flap-area";
+
+        const hinge = document.createElement("div");
+        hinge.className = "hinge";
+        const nL = document.createElement("div");
+        nL.className = "hinge-notch-l";
+        const hBar = document.createElement("div");
+        hBar.className = "hinge-bar";
+        const nR = document.createElement("div");
+        nR.className = "hinge-notch-r";
+        hinge.append(nL, hBar, nR);
+
+        const staticTop = document.createElement("div");
+        staticTop.className = "half half-top static-top";
+        const staticTopG = document.createElement("div");
+        staticTopG.className = "glyph glyph-top";
+        staticTopG.textContent = "\u00A0";
+        staticTop.appendChild(staticTopG);
+
+        const staticBot = document.createElement("div");
+        staticBot.className = "half half-bottom static-bottom";
+        const staticBotG = document.createElement("div");
+        staticBotG.className = "glyph glyph-bottom";
+        staticBotG.textContent = "\u00A0";
+        const staticShade = document.createElement("div");
+        staticShade.className = "shade static-shade";
+        staticBot.append(staticBotG, staticShade);
+
+        const flapTop = document.createElement("div");
+        flapTop.className = "half half-top flap-top";
+        const flapTopG = document.createElement("div");
+        flapTopG.className = "glyph glyph-top";
+        flapTopG.textContent = "\u00A0";
+        const flapTopShade = document.createElement("div");
+        flapTopShade.className = "shade flap-top-shade";
+        flapTop.append(flapTopG, flapTopShade);
+
+        const flapBot = document.createElement("div");
+        flapBot.className = "half half-bottom flap-bottom";
+        const flapBotG = document.createElement("div");
+        flapBotG.className = "glyph glyph-bottom";
+        flapBotG.textContent = "\u00A0";
+        const flapBotShade = document.createElement("div");
+        flapBotShade.className = "shade flap-bot-shade";
+        flapBot.append(flapBotG, flapBotShade);
+
+        const splitLine = document.createElement("div");
+        splitLine.className = "split-line";
+
+        flapArea.append(hinge, staticTop, staticBot, flapTop, flapBot, splitLine);
+
+        const stripes = document.createElement("div");
+        stripes.className = "stripes";
+
+        el.append(colorFace, flapArea, stripes);
+        gridEl.appendChild(el);
+
+        return {
+          r,
+          c,
+          el,
+          staticTop,
+          staticTopG,
+          staticBot,
+          staticBotG,
+          staticShade,
+          flapTop,
+          flapTopG,
+          flapTopShade,
+          flapBot,
+          flapBotG,
+          flapBotShade,
+          curChar: " ",
+          tgtChar: null,
+          curAccent: null,
+          startTimer: null,
+          stepTimer: null,
+          anims: [],
+        };
+      }
+
+      for (let r = 0; r < BOARD_ROWS; r++) {
+        for (let c = 0; c < BOARD_COLS; c++) {
+          cellStates.push(createCell(r, c));
+        }
+      }
+
+      function clearCellTimers(st) {
+        if (st.startTimer) clearTimeout(st.startTimer);
+        if (st.stepTimer) clearTimeout(st.stepTimer);
+        st.startTimer = null;
+        st.stepTimer = null;
+      }
+
+      function cancelCellAnims(st) {
+        while (st.anims.length) {
+          const a = st.anims.pop();
+          try { a.cancel(); } catch (_) { /* ignore */ }
+        }
+      }
+
+      function applyAccent(st, accent, prevAccent) {
+        if (accent) {
+          st.staticTop.style.background = accent.top;
+          st.staticBot.style.background = accent.bottom;
+          st.flapBot.style.background = accent.bottom;
+          st.staticTopG.style.color = accent.text;
+          st.staticBotG.style.color = accent.text;
+          st.flapBotG.style.color = accent.text;
+        } else {
+          st.staticTop.style.background = "";
+          st.staticBot.style.background = "";
+          st.flapBot.style.background = "";
+          st.staticTopG.style.color = "";
+          st.staticBotG.style.color = "";
+          st.flapBotG.style.color = "";
+        }
+        if (prevAccent) {
+          st.flapTop.style.background = prevAccent.top;
+          st.flapTopG.style.color = prevAccent.text;
+        } else {
+          st.flapTop.style.background = "";
+          st.flapTopG.style.color = "";
+        }
+      }
+
+      function animateFlipStep(st, nextChar, nextAccent, flipDurS) {
+        const prevChar = st.curChar;
+        const prevAccent = st.curAccent;
+        st.curChar = nextChar;
+        st.curAccent = nextAccent;
+
+        st.staticTopG.textContent = displayChar(nextChar);
+        st.staticBotG.textContent = displayChar(nextChar);
+        st.flapTopG.textContent = displayChar(prevChar);
+        st.flapBotG.textContent = displayChar(nextChar);
+        applyAccent(st, nextAccent, prevAccent);
+
+        cancelCellAnims(st);
+
+        const durMs = flipDurS * 1000;
+        const bottomDelayMs = flipDurS * 0.5 * 1000;
+        const bottomDurMs = flipDurS * 0.85 * 1000;
+
+        st.flapTop.style.visibility = "visible";
+        st.flapBot.style.visibility = "visible";
+
+        st.anims.push(
+          st.staticShade.animate(
+            [{ opacity: 0.5 }, { opacity: 0 }],
+            { duration: durMs * 1.3, easing: "ease-out", fill: "forwards" }
+          )
+        );
+        st.anims.push(
+          st.flapTop.animate(
+            [{ transform: "rotateX(0deg)" }, { transform: "rotateX(-100deg)" }],
+            { duration: durMs, easing: "cubic-bezier(0.55, 0.055, 0.675, 0.19)", fill: "forwards" }
+          )
+        );
+        st.anims.push(
+          st.flapTopShade.animate(
+            [{ opacity: 0 }, { opacity: 0.6 }],
+            { duration: durMs, easing: "linear", fill: "forwards" }
+          )
+        );
+        st.anims.push(
+          st.flapBot.animate(
+            [{ transform: "rotateX(90deg)" }, { transform: "rotateX(0deg)" }],
+            {
+              duration: bottomDurMs,
+              delay: bottomDelayMs,
+              easing: "cubic-bezier(0.33, 1.55, 0.64, 1)",
+              fill: "both",
+            }
+          )
+        );
+        st.anims.push(
+          st.flapBotShade.animate(
+            [{ opacity: 0.4 }, { opacity: 0 }],
+            { duration: bottomDurMs, delay: bottomDelayMs, easing: "linear", fill: "both" }
+          )
+        );
+      }
+
+      function updateCell(st, cellData) {
+        clearCellTimers(st);
+
+        if (cellData.type === "color") {
+          cancelCellAnims(st);
+          st.el.classList.add("is-color");
+          st.el.style.setProperty("--tile-hex", cellData.hex);
+          st.tgtChar = null;
+          st.curChar = " ";
+          st.curAccent = null;
+          return;
+        }
+
+        if (st.el.classList.contains("is-color")) {
+          st.el.classList.remove("is-color");
+          st.el.style.removeProperty("--tile-hex");
+        }
+
+        const upper = (cellData.value || " ").toUpperCase();
+        const normalized = FLAP_CHARS.includes(upper) ? upper : " ";
+        if (normalized === st.tgtChar && normalized === st.curChar) return;
+        st.tgtChar = normalized;
+
+        if (isReducedMotion()) {
+          cancelCellAnims(st);
+          st.curChar = normalized;
+          st.curAccent = null;
+          st.staticTopG.textContent = displayChar(normalized);
+          st.staticBotG.textContent = displayChar(normalized);
+          st.flapTop.style.visibility = "hidden";
+          st.flapBot.style.visibility = "hidden";
+          st.staticShade.style.opacity = "0";
+          applyAccent(st, null, null);
+          return;
+        }
+
+        if (normalized === " " && st.curChar === " ") return;
+
+        const scale = durationS / BASE_TOTAL_S;
+        const colDelay = BASE_COL_DELAY * scale;
+        const rowDelay = BASE_ROW_DELAY * scale;
+        const stepMs = BASE_STEP_MS * scale;
+        const flipDurS = Math.min(0.6, Math.max(0.15, BASE_FLIP_S * scale));
+        const delay = st.c * colDelay + st.r * rowDelay;
+
+        const scrambleCount =
+          normalized === " "
+            ? 8 + Math.floor(Math.random() * 8)
+            : 25 + Math.floor(Math.random() * 15);
+
+        const runStep = (i) => {
+          const isLast = i === scrambleCount;
+          const ch = isLast
+            ? normalized
+            : FLAP_CHARS[1 + Math.floor(Math.random() * (FLAP_CHARS.length - 1))];
+          const newAccent = isLast
+            ? null
+            : Math.random() < 0.2
+              ? ACCENT_COLORS[Math.floor(Math.random() * ACCENT_COLORS.length)]
+              : null;
+
+          animateFlipStep(st, ch, newAccent, flipDurS);
+          if (!isLast) {
+            st.stepTimer = setTimeout(() => runStep(i + 1), stepMs);
+          }
+        };
+
+        st.startTimer = setTimeout(() => runStep(1), delay);
+      }
+
+      function renderText(rawText) {
+        const grid = buildBoardGrid(rawText);
+        let idx = 0;
+        for (let r = 0; r < BOARD_ROWS; r++) {
+          for (let c = 0; c < BOARD_COLS; c++) {
+            updateCell(cellStates[idx++], grid[r][c]);
+          }
+        }
+        const plain = rawText.replace(/\{[ROYGVBW]\}/g, " ").replace(/\s+/g, " ").trim();
+        liveText.textContent = plain || "Blank board";
+        updateControlsUI();
+      }
+
+      function updateControlsUI() {
+        btnToggle.textContent = paused ? "Play" : "Pause";
+        if (isCustomActive) {
+          counterEl.textContent = "CUSTOM";
+        } else {
+          const cur = String(msgIdx + 1).padStart(2, "0");
+          const tot = String(messages.length).padStart(2, "0");
+          counterEl.textContent = cur + " / " + tot;
+        }
+      }
+
+      function stopCycle() {
+        if (cycleTimer) {
+          clearInterval(cycleTimer);
+          cycleTimer = null;
+        }
+      }
+
+      function startCycle() {
+        stopCycle();
+        if (paused || document.hidden || messages.length <= 1 || isCustomActive) return;
+        cycleTimer = setInterval(() => {
+          msgIdx = (msgIdx + 1) % messages.length;
+          renderText(messages[msgIdx]);
+        }, intervalMs);
+      }
+
+      btnPrev.addEventListener("click", () => {
+        isCustomActive = false;
+        msgIdx = (msgIdx - 1 + messages.length) % messages.length;
+        renderText(messages[msgIdx]);
+        startCycle();
+      });
+
+      btnNext.addEventListener("click", () => {
+        isCustomActive = false;
+        msgIdx = (msgIdx + 1) % messages.length;
+        renderText(messages[msgIdx]);
+        startCycle();
+      });
+
+      btnToggle.addEventListener("click", () => {
+        paused = !paused;
+        if (!paused) isCustomActive = false;
+        updateControlsUI();
+        startCycle();
+      });
+
+      btnTheme.addEventListener("click", () => {
+        const toLight = !boardEl.classList.contains("light");
+        boardEl.classList.toggle("light", toLight);
+        btnTheme.textContent = toLight ? "Dark" : "Light";
+      });
+
+      customForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = customInput.value.trim();
+        if (!val) return;
+        isCustomActive = true;
+        paused = true;
+        stopCycle();
+        renderText(val.replace(/\\n/g, "\n"));
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          stopCycle();
+        } else {
+          startCycle();
+        }
+      });
+
+      if (reduceMotionQuery && reduceMotionQuery.addEventListener) {
+        reduceMotionQuery.addEventListener("change", () => {
+          if (reduceMotionQuery.matches) {
+            paused = true;
+            stopCycle();
+            updateControlsUI();
+          }
+        });
+      }
+
+      window.addEventListener("resize", reportHeight);
+      if (window.ResizeObserver) {
+        new ResizeObserver(reportHeight).observe(stage);
+      }
+
+      let hasRenderedFromHost = false;
+
+      window.addEventListener("message", (e) => {
+        if (!e.data || e.data.type !== "streamlit:render") return;
+        hasRenderedFromHost = true;
+        const a = e.data.args || {};
+        const nextMsgs =
+          Array.isArray(a.messages) && a.messages.length > 0
+            ? a.messages.map((m) => String(m))
+            : DEFAULT_MESSAGES;
+        const nextDur =
+          typeof a.duration === "number" && a.duration > 0.2 ? a.duration : BASE_TOTAL_S;
+        const nextInt =
+          typeof a.interval_ms === "number" && a.interval_ms >= 2000 ? a.interval_ms : 6000;
+        const nextTheme = a.theme === "light" ? "light" : "dark";
+        const sig = JSON.stringify({ m: nextMsgs, d: nextDur, i: nextInt, t: nextTheme });
+
+        if (sig !== lastSignature) {
+          lastSignature = sig;
+          messages = nextMsgs;
+          durationS = nextDur;
+          intervalMs = nextInt;
+          msgIdx = 0;
+          isCustomActive = false;
+          boardEl.classList.toggle("light", nextTheme === "light");
+          btnTheme.textContent = nextTheme === "light" ? "Dark" : "Light";
+          renderText(messages[0]);
+          startCycle();
+        }
+        reportHeight();
+      });
+
+      send("streamlit:componentReady", { apiVersion: 1 });
+      reportHeight();
+      setTimeout(() => {
+        if (!hasRenderedFromHost) {
+          renderText(messages[0]);
+          startCycle();
+          reportHeight();
+        }
+      }, 250);
+    })();
+  </script>
+</body>
+</html>

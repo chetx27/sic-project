@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import streamlit.components.v1 as components
 
@@ -24,6 +24,10 @@ _studio_canvas_component = components.declare_component(
 _copy_button_component = components.declare_component(
     "fieldlens_copy_button",
     path=str(_COMPONENTS_ROOT / "copy_button"),
+)
+_text_flipping_board_component = components.declare_component(
+    "fieldlens_text_flipping_board",
+    path=str(_COMPONENTS_ROOT / "text_flipping_board"),
 )
 
 
@@ -63,3 +67,22 @@ def render_studio_canvas(
 def render_copy_button(text: str, label: str = "Copy result", key: str = "fieldlens_copy") -> None:
     """Render a one-tap copy-to-clipboard button (works on desktop & mobile)."""
     _copy_button_component(text=text, label=label, default=None, key=key)
+
+
+def render_text_flipping_board(
+    messages: Optional[List[str]] = None,
+    *,
+    duration: Optional[float] = None,
+    interval_ms: int = 6000,
+    theme: str = "dark",
+    key: str = "fieldlens_flip_board",
+) -> None:
+    """Render the interactive 6x22 split-flap board (zero-CDN HTML/CSS/JS port)."""
+    payload: Dict[str, Any] = {
+        "messages": list(messages) if messages else [],
+        "interval_ms": int(interval_ms),
+        "theme": "light" if theme == "light" else "dark",
+    }
+    if duration is not None:
+        payload["duration"] = float(duration)
+    _text_flipping_board_component(default=None, key=key, **payload)
