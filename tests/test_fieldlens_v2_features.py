@@ -149,3 +149,18 @@ def test_blind_spots_from_real_metrics() -> None:
     assert out["top_confusions"][0]["actual"] == "Cracks"
     assert out["top_confusions"][0]["predicted"] == "Normal Roads"
     assert out["top_confusions"][0]["count"] == 5
+
+
+def test_text_flipping_board_component_wired() -> None:
+    from pathlib import Path
+
+    from fieldlens.components import render_text_flipping_board
+
+    assert callable(render_text_flipping_board)
+    html_path = Path("fieldlens/components/text_flipping_board/index.html")
+    assert html_path.is_file()
+    src = html_path.read_text(encoding="utf-8")
+    assert "BOARD_ROWS = 6" in src
+    assert "BOARD_COLS = 22" in src
+    assert "prefers-reduced-motion: reduce" in src
+    assert "streamlit:componentReady" in src
