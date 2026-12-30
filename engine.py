@@ -7,8 +7,10 @@ and real Grad-CAM overlays with exact per-stage latency timings.
 
 from __future__ import annotations
 
+import gc
 import json
 import math
+import os
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -70,6 +72,7 @@ BACKBONE_CHOICES: Dict[str, Tuple[str, int]] = {
     "ConvNeXt-Base (IN22K→1K, 384px)": ("convnext_base.fb_in22k_ft_in1k_384", 384),
     "ConvNeXt-Small (IN22K→1K, 384px)": ("convnext_small.fb_in22k_ft_in1k_384", 384),
     "EfficientNetV2-S (IN21K→1K, 384px)": ("tf_efficientnetv2_s.in21k_ft_in1k", 384),
+    "MobileNetV3-Large (16 MB · Fast CPU, 224px)": ("mobilenetv3_large_100.ra_in1k", 224),
 }
 
 # Broad 95+ everyday open-world label bank so FieldLens answers accurately for
@@ -329,7 +332,7 @@ def find_reference_image(label: str) -> Optional[Path]:
 
 
 def _pick_cam_target_layer(model) -> object:
-    """Select the final spatial convolutional stage for timm ConvNeXt / EfficientNetV2."""
+    """Select the final spatial convolutional stage (before global pooling)."""
     if hasattr(model, "stages") and len(model.stages) > 0:
         last_stage = model.stages[-1]
         if hasattr(last_stage, "blocks") and len(last_stage.blocks) > 0:
@@ -338,6 +341,9 @@ def _pick_cam_target_layer(model) -> object:
                 return last_block.conv_dw
             return last_block
         return last_stage
+    # MobileNetV3 applies global_pool BEFORE conv_head, so target blocks[-1] for a real 7x7 map
+    if type(model).__name__.lower().startswith("mobilenetv3") and hasattr(model, "blocks") and len(model.blocks) > 0:
+        return model.blocks[-1]
     if hasattr(model, "conv_head"):
         return model.conv_head
     if hasattr(model, "blocks") and len(model.blocks) > 0:
@@ -347,7 +353,10 @@ def _pick_cam_target_layer(model) -> object:
 
 def load_timm_bundle(model_name: str, device: str):
     import timm
+    import torch
 
+    if device == "cpu":
+        torch.set_num_threads(max(1, min(2, os.cpu_count() or 1)))
     model = timm.create_model(model_name, pretrained=True)
     model.eval()
     model.to(device)
@@ -360,6 +369,7 @@ def load_timm_bundle(model_name: str, device: str):
 
         info = ImageNetInfo()
         labels = [info.index_to_description(i) for i in range(model.num_classes)]
+    gc.collect()
     return model, labels, data_cfg
 
 
@@ -512,11 +522,15 @@ def load_openclip_bundle(
     device: str = "cpu",
 ):
     import open_clip
+    import torch
 
+    if device == "cpu":
+        torch.set_num_threads(max(1, min(2, os.cpu_count() or 1)))
     model, _, preprocess = open_clip.create_model_and_transforms(model_name, pretrained=pretrained)
     model.eval()
     model.to(device)
     tokenizer = open_clip.get_tokenizer(model_name)
+    gc.collect()
     return model, preprocess, tokenizer
 
 

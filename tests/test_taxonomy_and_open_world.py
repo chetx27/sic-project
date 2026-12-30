@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from agent import answer_question
-from engine import ClassificationResult, LatencyBreakdown, RankedPrediction, load_trained_probes
+from engine import ClassificationResult, LatencyBreakdown, load_trained_probes
 from fieldlens.active_learning import (
     approve_correction,
     export_approved_retraining_bundle,

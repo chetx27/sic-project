@@ -715,7 +715,9 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
         clip_model_name, clip_pretrained = OPENCLIP_CHOICES[clip_label]
         domain_mode = st.selectbox("Label Scope", SCOPE_OPTIONS, index=0)
         with st.expander("Advanced controls"):
-            backbone_label = st.selectbox("Attribution Backbone", list(BACKBONE_CHOICES.keys()), index=0)
+            bb_keys = list(BACKBONE_CHOICES.keys())
+            default_bb_idx = len(bb_keys) - 1 if device == "cpu" else 0
+            backbone_label = st.selectbox("Attribution Backbone", bb_keys, index=default_bb_idx)
             backbone_id, input_size = BACKBONE_CHOICES[backbone_label]
             custom_raw = st.text_input("Custom zero-shot labels", placeholder="macaw, hibiscus, espresso")
             custom_labels = [x.strip() for x in custom_raw.split(",") if x.strip()]
@@ -1404,7 +1406,8 @@ def render_about_page(trained_metrics: Optional[dict], shortcut_metrics: Optiona
         device = get_best_device()
         files = st.file_uploader("Upload multiple images", type=["jpg", "jpeg", "png", "webp", "bmp"], accept_multiple_files=True, key="batch_up")
         if files and st.button("Run batch scoring", type="primary"):
-            tb = cached_timm("convnext_base.fb_in22k_ft_in1k_384", device)
+            b_id, b_sz = ("mobilenetv3_large_100.ra_in1k", 224) if device == "cpu" else ("convnext_base.fb_in22k_ft_in1k_384", 384)
+            tb = cached_timm(b_id, device)
             cb = cached_openclip("ViT-B-32", "laion2b_s34b_b79k", device)
             probes = cached_probes()
             tax = cached_taxonomy()
@@ -1417,7 +1420,7 @@ def render_about_page(trained_metrics: Optional[dict], shortcut_metrics: Optiona
                 if not val.ok or val.image is None:
                     out.append({"file": uf.name, "sha256": sha, "label": val.error_message or "Invalid", "outcome": "unsupported", "pct": 0.0, "source": "error", "ms": 0.0})
                 else:
-                    r, _, _ = classify_image(val.image, tb, cb, "convnext_base.fb_in22k_ft_in1k_384", 384, "All Domains (Auto)", [], device, enable_gradcam=False, trained_probes=probes, image_sha256=sha, taxonomy=tax)
+                    r, _, _ = classify_image(val.image, tb, cb, b_id, b_sz, "All Domains (Auto)", [], device, enable_gradcam=False, trained_probes=probes, image_sha256=sha, taxonomy=tax)
                     out.append({"file": uf.name, "sha256": sha, "label": r.primary_label, "outcome": r.outcome_code, "pct": round(r.primary_confidence * 100, 1), "source": r.primary_source, "ms": r.latency.total_ms})
                 prog.progress((i + 1) / len(files))
             st.session_state["last_batch_rows"] = out
