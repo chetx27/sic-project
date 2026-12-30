@@ -468,7 +468,7 @@ def render_intelligence_suite(
         if debate.entries:
             cols = st.columns(len(debate.entries), gap="small")
             for col, entry in zip(cols, debate.entries):
-                alts = "".join(f"<div style='font-size:0.78rem;color:#9A9D96;display:flex;justify-content:space-between;'><span>{esc(l)}</span><span style='font-family:var(--font-mono);'>{s * 100:.1f}%</span></div>" for l, s in entry.alternatives)
+                alts = "".join(f"<div style='font-size:0.78rem;color:#9A9D96;display:flex;justify-content:space-between;'><span>{esc(alt_lbl)}</span><span style='font-family:var(--font-mono);'>{alt_sc * 100:.1f}%</span></div>" for alt_lbl, alt_sc in entry.alternatives)
                 sig_line = f"<div style='font-family:var(--font-mono);font-size:0.72rem;color:#6EA8FE;margin-top:0.25rem;'>SigLIP sigmoid: {entry.extra_sigmoid * 100:.1f}%</div>" if entry.extra_sigmoid is not None else ""
                 col.markdown(
                     f'<div class="slab" style="height:100%;">'
