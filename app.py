@@ -114,11 +114,11 @@ def render_scope_disclaimer(trained_metrics: Optional[dict]) -> None:
     )
 
 STATUS_COLORS: Dict[str, str] = {
-    "unreviewed": "#8B8376",
-    "accepted": "#2E6B56",
-    "corrected": "#C25E3A",
-    "rejected": "#A63A3A",
-    "retrain_candidate": "#A86412",
+    "unreviewed": "#64748B",
+    "accepted": "#059669",
+    "corrected": "#2563EB",
+    "rejected": "#DC2626",
+    "retrain_candidate": "#D97706",
 }
 
 st.set_page_config(page_title="FieldLens", layout="wide", initial_sidebar_state="expanded")
@@ -183,7 +183,7 @@ def render_luminance_histogram_svg(rgb_u8: np.ndarray) -> str:
     hist, _ = np.histogram(lum, bins=24, range=(0.0, 256.0))
     mx = max(1, int(hist.max()))
     rects = "".join(
-        f'<rect x="{i * 10 + 1}" y="{48 - max(2.0, (float(v) / mx) * 44.0):.1f}" width="8" height="{max(2.0, (float(v) / mx) * 44.0):.1f}" rx="1.5" fill="#C25E3A" fill-opacity="0.82"/>'
+        f'<rect x="{i * 10 + 1}" y="{48 - max(2.0, (float(v) / mx) * 44.0):.1f}" width="8" height="{max(2.0, (float(v) / mx) * 44.0):.1f}" rx="1.5" fill="#2563EB" fill-opacity="0.82"/>'
         for i, v in enumerate(hist)
     )
     mean_l = int(round(float(lum.mean())))
@@ -216,7 +216,7 @@ def render_status_bar_svg(status_counts: Dict[str, int], total: int) -> str:
         col = STATUS_COLORS[key]
         segs.append(f'<rect x="{x:.1f}" y="2" width="{w:.1f}" height="14" fill="{col}"/>')
         legend.append(
-            f'<span style="display:inline-flex;align-items:center;gap:0.3rem;margin-right:0.9rem;font-size:0.78rem;color:#3A3630;">'
+            f'<span style="display:inline-flex;align-items:center;gap:0.3rem;margin-right:0.9rem;font-size:0.78rem;color:#334155;">'
             f'<span style="display:inline-block;inline-size:9px;block-size:9px;border-radius:2px;background:{col};"></span>'
             f"{esc(label)} ({cnt})</span>"
         )
@@ -236,7 +236,7 @@ def render_reliability_svg(bins: List[Dict[str, float]], title: str) -> str:
     w, h, pad = 260, 175, 28
     plot_w, plot_h = w - 2 * pad, h - 2 * pad
     elems = [
-        f'<line x1="{pad}" y1="{h - pad}" x2="{w - pad}" y2="{pad}" stroke="#B8AE9D" stroke-dasharray="4 3" stroke-width="1"/>'
+        f'<line x1="{pad}" y1="{h - pad}" x2="{w - pad}" y2="{pad}" stroke="#CBD5E1" stroke-dasharray="4 3" stroke-width="1"/>'
     ]
     pts = []
     for b in bins:
@@ -245,18 +245,18 @@ def render_reliability_svg(bins: List[Dict[str, float]], title: str) -> str:
         cx = pad + float(b["avg_confidence"]) * plot_w
         cy = (h - pad) - float(b["accuracy"]) * plot_h
         r = min(7.0, max(2.8, 2.0 + (b["count"] ** 0.35)))
-        elems.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="#2E6B56" fill-opacity="0.9"/>')
+        elems.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="#059669" fill-opacity="0.9"/>')
         pts.append(f"{cx:.1f},{cy:.1f}")
     if len(pts) >= 2:
-        elems.insert(1, f'<polyline fill="none" stroke="#2E6B56" stroke-width="1.8" points="{" ".join(pts)}"/>')
+        elems.insert(1, f'<polyline fill="none" stroke="#059669" stroke-width="1.8" points="{" ".join(pts)}"/>')
     return (
         f'<div class="chart-box">'
         f'<div class="chart-title"><span>{esc(title)}</span><span>Diagonal = ideal</span></div>'
         f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:190px;display:block;" role="img" aria-label="Reliability diagram">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E4DDD1"/>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E2E8F0"/>'
         f'{"".join(elems)}'
-        f'<text x="{w / 2}" y="{h - 6}" fill="#645E55" font-size="9" text-anchor="middle">Mean confidence</text>'
-        f'<text x="10" y="{h / 2}" fill="#645E55" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Accuracy</text>'
+        f'<text x="{w / 2}" y="{h - 6}" fill="#64748B" font-size="9" text-anchor="middle">Mean confidence</text>'
+        f'<text x="10" y="{h / 2}" fill="#64748B" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Accuracy</text>'
         f"</svg></div>"
     )
 
@@ -272,10 +272,10 @@ def render_risk_coverage_svg(curve: List[Dict[str, float]], title: str) -> str:
         f'<div class="chart-box">'
         f'<div class="chart-title"><span>{esc(title)}</span><span>Max err {max_err * 100:.1f}%</span></div>'
         f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:190px;display:block;" role="img" aria-label="Risk-coverage curve">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E4DDD1"/>'
-        f'<polyline fill="none" stroke="#C25E3A" stroke-width="2" points="{" ".join(pts)}"/>'
-        f'<text x="{w / 2}" y="{h - 6}" fill="#645E55" font-size="9" text-anchor="middle">Coverage</text>'
-        f'<text x="10" y="{h / 2}" fill="#645E55" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Error rate</text>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E2E8F0"/>'
+        f'<polyline fill="none" stroke="#2563EB" stroke-width="2" points="{" ".join(pts)}"/>'
+        f'<text x="{w / 2}" y="{h - 6}" fill="#64748B" font-size="9" text-anchor="middle">Coverage</text>'
+        f'<text x="10" y="{h / 2}" fill="#64748B" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Error rate</text>'
         f"</svg></div>"
     )
 
@@ -288,9 +288,9 @@ def render_bar_svg(counts: Dict[str, int], title: str) -> str:
     row_h = 24
     h = len(items) * row_h + 10
     rows = "".join(
-        f'<text x="0" y="{6 + i * row_h + 14}" fill="#3A3630" font-size="10.5">{esc(lbl)}</text>'
-        f'<rect x="120" y="{6 + i * row_h + 4}" width="{max(3.0, (cnt / mx) * 195.0):.1f}" height="12" rx="3" fill="#C25E3A" fill-opacity="0.86"/>'
-        f'<text x="{127 + max(3.0, (cnt / mx) * 195.0):.1f}" y="{6 + i * row_h + 14}" fill="#645E55" font-size="10">{cnt}</text>'
+        f'<text x="0" y="{6 + i * row_h + 14}" fill="#334155" font-size="10.5">{esc(lbl)}</text>'
+        f'<rect x="120" y="{6 + i * row_h + 4}" width="{max(3.0, (cnt / mx) * 195.0):.1f}" height="12" rx="3" fill="#2563EB" fill-opacity="0.86"/>'
+        f'<text x="{127 + max(3.0, (cnt / mx) * 195.0):.1f}" y="{6 + i * row_h + 14}" fill="#64748B" font-size="10">{cnt}</text>'
         for i, (lbl, cnt) in enumerate(items)
     )
     return (
@@ -319,12 +319,12 @@ def render_threshold_sim_svg(curve: List[Dict[str, float]], active_pt: Dict[str,
         f'<div class="chart-box">'
         f'<div class="chart-title"><span>{esc(title)}</span><span>Threshold {float(active_pt["threshold"]):.2f}</span></div>'
         f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:195px;display:block;" role="img" aria-label="Interactive risk-coverage curve">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E4DDD1"/>'
-        f'<line x1="{ax:.1f}" y1="{pad}" x2="{ax:.1f}" y2="{h - pad}" stroke="#2E6B56" stroke-dasharray="3 3" stroke-opacity="0.7" stroke-width="1.2"/>'
-        f'<polyline fill="none" stroke="#C25E3A" stroke-width="2.2" points="{" ".join(pts)}"/>'
-        f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="5.5" fill="#2E6B56" stroke="#FFFFFF" stroke-width="1.8"/>'
-        f'<text x="{w / 2}" y="{h - 6}" fill="#645E55" font-size="9" text-anchor="middle">Coverage (% images answered)</text>'
-        f'<text x="10" y="{h / 2}" fill="#645E55" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Error rate</text>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E2E8F0"/>'
+        f'<line x1="{ax:.1f}" y1="{pad}" x2="{ax:.1f}" y2="{h - pad}" stroke="#059669" stroke-dasharray="3 3" stroke-opacity="0.7" stroke-width="1.2"/>'
+        f'<polyline fill="none" stroke="#2563EB" stroke-width="2.2" points="{" ".join(pts)}"/>'
+        f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="5.5" fill="#059669" stroke="#FFFFFF" stroke-width="1.8"/>'
+        f'<text x="{w / 2}" y="{h - 6}" fill="#64748B" font-size="9" text-anchor="middle">Coverage (% images answered)</text>'
+        f'<text x="10" y="{h / 2}" fill="#64748B" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Error rate</text>'
         f"</svg></div>"
     )
 
@@ -372,7 +372,7 @@ def render_mystery_quiz(trained_metrics: Optional[dict]) -> Optional[Tuple[str, 
         st.markdown(
             '<div class="quiz-box">'
             '<div class="eyebrow">Quick Challenge · Beat the Classifier</div>'
-            '<p style="margin:0 0 0.7rem 0;font-size:0.9rem;color:#3A3630;">'
+            '<p style="margin:0 0 0.7rem 0;font-size:0.9rem;color:#334155;">'
             "Pick the label you think matches this photo before running the model.</p></div>",
             unsafe_allow_html=True,
         )
@@ -674,7 +674,7 @@ def render_studio_result(
                 st.markdown(
                     f'<div class="ref-strip"><img src="{ref_uri}" alt="Reference sample">'
                     f'<div><div class="eyebrow" style="margin:0;">Dataset Reference</div>'
-                    f'<div style="font-size:0.84rem;color:#3A3630;"><code>{esc(result.reference_image_path)}</code></div></div></div>',
+                    f'<div style="font-size:0.84rem;color:#334155;"><code>{esc(result.reference_image_path)}</code></div></div></div>',
                     unsafe_allow_html=True,
                 )
 
@@ -800,7 +800,7 @@ def render_tracker_tab() -> None:
         st.markdown(
             '<div class="card">'
             '<div class="eyebrow">No tracked runs yet</div>'
-            "<p style='margin:0.2rem 0 0 0;color:#645E55;font-size:0.9rem;'>"
+            "<p style='margin:0.2rem 0 0 0;color:#64748B;font-size:0.9rem;'>"
             "Analyze an image in <strong>Studio</strong> and click <strong>Save to Tracker</strong> "
             "(or enable <strong>Auto-log runs to Tracker</strong> in the sidebar), or run a batch in the <strong>Batch</strong> tab. "
             "Every prediction is stored locally in <code>data/history.sqlite3</code> (gitignored) — corrections are never auto-ingested into training.</p></div>",
@@ -822,8 +822,8 @@ def render_tracker_tab() -> None:
         pill_cls = "pill-ok" if st_name == "accepted" else ("pill-warn" if st_name in ("retrain_candidate", "unreviewed") else ("pill-bad" if st_name == "rejected" else "pill-info"))
         act_rows.append(
             f'<div class="activity-row">'
-            f'<div><strong>#{r["id"]} · {esc(r["filename"])}</strong><br/><span style="color:#645E55;font-size:0.78rem;">{esc(r["primary_label"])} ({r["primary_confidence"]*100:.1f}%) · {esc(str(r["created_at"])[:16].replace("T"," "))} UTC</span></div>'
-            f'<span style="color:#3A3630;font-size:0.8rem;">{esc(r["human_label"] or "—")}</span>'
+            f'<div><strong>#{r["id"]} · {esc(r["filename"])}</strong><br/><span style="color:#64748B;font-size:0.78rem;">{esc(r["primary_label"])} ({r["primary_confidence"]*100:.1f}%) · {esc(str(r["created_at"])[:16].replace("T"," "))} UTC</span></div>'
+            f'<span style="color:#334155;font-size:0.8rem;">{esc(r["human_label"] or "—")}</span>'
             f'<span class="{pill_cls}" style="margin:0;">{esc(st_name)}</span>'
             f"</div>"
         )
@@ -1038,7 +1038,7 @@ def render_models_tab(
             for bv in cnn_benchmark["domains"][pick_dom].values():
                 auc = f"{bv['roc_auc']:.4f}" if bv.get("roc_auc") is not None else "n/a"
                 b_rows.append(
-                    f"<tr><td><strong>{esc(bv['label'])}</strong><br/><span style='color:#645E55;font-size:0.74rem;'>{bv['params']/1e6:.1f}M · {bv['fp32_size_mb']:.1f} MB</span></td>"
+                    f"<tr><td><strong>{esc(bv['label'])}</strong><br/><span style='color:#64748B;font-size:0.74rem;'>{bv['params']/1e6:.1f}M · {bv['fp32_size_mb']:.1f} MB</span></td>"
                     f"<td><span class='inline-bar-bg'><span class='inline-bar-fg' style='width:{bv['test_accuracy'] * 100:.1f}%'></span></span>{bv['test_accuracy'] * 100:.1f}%</td>"
                     f"<td class='num'>{bv['test_macro_f1'] * 100:.1f}%</td><td class='num'>{bv['weighted_f1'] * 100:.1f}%</td>"
                     f"<td class='num'>{esc(auc)}</td><td class='num'>{bv['ece_calibrated']:.4f}</td>"
@@ -1067,7 +1067,7 @@ def render_models_tab(
                 hdr = "".join(f"<th class='cm-cell'>{esc(c.replace('_', ' '))}</th>" for c in classes)
                 b_rows = "".join(
                     f"<tr><th scope='row'>{esc(classes[ri].replace('_', ' '))}</th>"
-                    + "".join(f"<td class='cm-cell' style='background:rgba(194,94,58,{0.06 + 0.44 * (v / row_max):.2f});'>{v}</td>" for v in row)
+                    + "".join(f"<td class='cm-cell' style='background:rgba(37,99,235,{0.06 + 0.40 * (v / row_max):.2f});'>{v}</td>" for v in row)
                     + "</tr>"
                     for ri, row in enumerate(cm)
                 )

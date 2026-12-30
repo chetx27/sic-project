@@ -1,65 +1,64 @@
-"""Warm Editorial Light workspace CSS for FieldLens.
+"""Crisp Daylight workspace CSS for FieldLens.
 
-Off-white paper canvas, crisp espresso charcoal ink, rich terracotta & botanical
-sage accents, subtle warm stone borders, generous tab spacing, and equal-height
-CSS Grids with Fraunces + Plus Jakarta Sans typography.
+High-contrast light palette (#F8FAFC canvas, #FFFFFF cards, #0F172A slate ink,
+#2563EB cobalt accent, #059669 emerald success). Paired with .streamlit/config.toml
+(base = "light") and explicit widget styling so every uploader, button, dropdown,
+input, and tab stays crisp and legible on all browsers and OS themes.
 """
 
 CUSTOM_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 
 :root {
-  --bg: #F7F4EE;
+  --bg: #F8FAFC;
   --panel: #FFFFFF;
-  --panel-2: #F1ECE3;
-  --panel-3: #E9E2D4;
-  --line: #E4DDD1;
-  --line-hi: #CFC5B4;
-  --ink: #1C1B18;
-  --ink-2: #3A3630;
-  --muted: #645E55;
-  --accent: #C25E3A;
-  --accent-soft: rgba(194, 94, 58, 0.10);
-  --ok: #2E6B56;
-  --ok-soft: rgba(46, 107, 86, 0.10);
-  --warn: #A86412;
-  --warn-soft: rgba(168, 100, 18, 0.10);
-  --bad: #A63A3A;
-  --bad-soft: rgba(166, 58, 58, 0.10);
-  --shadow-sm: 0 1px 2px rgba(28, 27, 24, 0.04);
-  --shadow-md: 0 1px 3px rgba(28, 27, 24, 0.05), 0 8px 24px rgba(28, 27, 24, 0.04);
+  --panel-2: #F1F5F9;
+  --panel-3: #E2E8F0;
+  --line: #E2E8F0;
+  --line-hi: #CBD5E1;
+  --ink: #0F172A;
+  --ink-2: #334155;
+  --muted: #64748B;
+  --accent: #2563EB;
+  --accent-hi: #1D4ED8;
+  --accent-soft: #EFF6FF;
+  --ok: #059669;
+  --ok-soft: #ECFDF5;
+  --warn: #B45309;
+  --warn-soft: #FFFBEB;
+  --bad: #DC2626;
+  --bad-soft: #FEF2F2;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
   --r-sm: 10px;
   --r-md: 14px;
-  --r-lg: 20px;
+  --r-lg: 18px;
 }
 
-html, body, [class*="css"], .stApp {
-  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+html, body, .stApp {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   color: var(--ink);
+  color-scheme: light;
 }
 .stApp {
   background:
-    radial-gradient(960px 460px at 8% -4%, rgba(194, 94, 58, 0.065), transparent 62%),
-    radial-gradient(840px 420px at 94% 4%, rgba(46, 107, 86, 0.055), transparent 60%),
+    radial-gradient(960px 420px at 8% -5%, rgba(37, 99, 235, 0.06), transparent 60%),
+    radial-gradient(840px 380px at 94% 0%, rgba(5, 150, 105, 0.05), transparent 58%),
     var(--bg);
 }
 
-/* Readable typography across Streamlit native widgets on light paper */
-.stApp p, .stApp li, .stApp label, .stApp span, .stApp div[data-testid="stMarkdownContainer"] {
-  color: var(--ink);
-}
 .stApp h1, .stApp h2, .stApp h3, .stApp h4 {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   color: var(--ink);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 .stApp code {
   background: var(--panel-2);
   color: var(--ink-2);
   border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 0.08rem 0.35rem;
+  padding: 0.08rem 0.36rem;
   font-size: 0.82em;
 }
 div[data-testid="stCaptionContainer"] p {
@@ -67,8 +66,8 @@ div[data-testid="stCaptionContainer"] p {
 }
 
 header[data-testid="stHeader"] {
-  background: transparent;
-  height: 1.75rem;
+  background: rgba(248, 250, 252, 0.82);
+  height: 2rem;
 }
 #MainMenu, footer, div[data-testid="stDecoration"] {
   display: none !important;
@@ -76,30 +75,122 @@ header[data-testid="stHeader"] {
 
 .block-container {
   max-width: 1320px;
-  padding: 1.25rem 2rem 3.5rem 2rem;
+  padding: 1.4rem 2rem 3.5rem 2rem;
 }
 @media (max-width: 768px) {
   .block-container { padding: 0.9rem 1rem 3rem 1rem; }
 }
 
-/* Sidebar */
+/* Sidebar — pure white, dark slate text */
 section[data-testid="stSidebar"] {
-  background: #EFEADF;
+  background: #FFFFFF;
   border-right: 1px solid var(--line);
 }
 section[data-testid="stSidebar"] .stMarkdown h3 {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 0.72rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.71rem;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
   margin: 1.2rem 0 0.45rem 0;
 }
-section[data-testid="stSidebar"] input,
-section[data-testid="stSidebar"] [data-baseweb="select"] > div {
-  background: var(--panel) !important;
+section[data-testid="stSidebar"] label p {
+  color: var(--ink-2) !important;
+  font-weight: 500;
+}
+
+/* Explicit light styling for native Streamlit controls (prevents dark-mode bleed) */
+div[data-baseweb="select"] > div,
+div[data-baseweb="input"] > div,
+div[data-baseweb="base-input"] {
+  background-color: #FFFFFF !important;
   border-color: var(--line-hi) !important;
+  color: var(--ink) !important;
+}
+div[data-baseweb="select"] span,
+div[data-baseweb="select"] input,
+div[data-baseweb="input"] input,
+textarea {
+  color: var(--ink) !important;
+  -webkit-text-fill-color: var(--ink) !important;
+}
+ul[role="listbox"], div[data-baseweb="popover"] > div {
+  background-color: #FFFFFF !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line-hi) !important;
+}
+li[role="option"] {
+  color: var(--ink) !important;
+}
+li[role="option"]:hover, li[aria-selected="true"] {
+  background-color: var(--accent-soft) !important;
+  color: var(--accent-hi) !important;
+}
+
+/* File Uploader — crisp white dropzone with unmistakable dark text & cobalt Browse button */
+div[data-testid="stFileUploader"] {
+  background: transparent;
+}
+div[data-testid="stFileUploader"] section,
+div[data-testid="stFileUploaderDropzone"] {
+  background: #FFFFFF !important;
+  border: 1.5px dashed #93C5FD !important;
+  border-radius: var(--r-md) !important;
+  padding: 1.15rem 1.35rem !important;
+  box-shadow: var(--shadow-sm) !important;
+  color: var(--ink) !important;
+}
+div[data-testid="stFileUploaderDropzone"] svg {
+  color: var(--accent) !important;
+  fill: var(--accent) !important;
+}
+div[data-testid="stFileUploaderDropzoneInstructions"] span,
+div[data-testid="stFileUploaderDropzoneInstructions"] div,
+div[data-testid="stFileUploader"] section > div > div > span {
+  color: var(--ink) !important;
+}
+div[data-testid="stFileUploaderDropzoneInstructions"] small,
+div[data-testid="stFileUploader"] small {
+  color: var(--muted) !important;
+}
+div[data-testid="stFileUploader"] button {
+  background: var(--accent) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--accent) !important;
+  border-radius: var(--r-sm) !important;
+  font-weight: 600 !important;
+  padding: 0.42rem 0.95rem !important;
+}
+div[data-testid="stFileUploader"] button:hover {
+  background: var(--accent-hi) !important;
+  border-color: var(--accent-hi) !important;
+  color: #FFFFFF !important;
+}
+div[data-testid="stFileUploaderFile"],
+div[data-testid="stFileUploaderFile"] span,
+div[data-testid="stFileUploaderFile"] small {
+  color: var(--ink) !important;
+}
+
+/* Expanders & Chat input */
+div[data-testid="stExpander"] details {
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+}
+div[data-testid="stExpander"] summary,
+div[data-testid="stExpander"] summary p {
+  color: var(--ink) !important;
+  font-weight: 600;
+}
+div[data-testid="stChatInput"] > div {
+  background: #FFFFFF !important;
+  border: 1px solid var(--line-hi) !important;
+  border-radius: var(--r-md) !important;
+}
+div[data-testid="stChatInput"] textarea {
   color: var(--ink) !important;
 }
 
@@ -125,24 +216,24 @@ section[data-testid="stSidebar"] [data-baseweb="select"] > div {
 .brand-mark {
   inline-size: 44px;
   block-size: 44px;
-  border-radius: 13px;
-  background: var(--accent);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563EB, #1D4ED8);
   display: grid;
   place-items: center;
-  box-shadow: 0 4px 12px rgba(194, 94, 58, 0.28);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
   flex-shrink: 0;
 }
 .app-title {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: clamp(1.5rem, 2.3vw, 1.95rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
   line-height: 1.08;
   color: var(--ink);
   margin: 0;
 }
 .app-sub {
-  margin: 0.18rem 0 0 0;
+  margin: 0.2rem 0 0 0;
   font-size: 0.86rem;
   color: var(--muted);
 }
@@ -168,11 +259,11 @@ section[data-testid="stSidebar"] [data-baseweb="select"] > div {
 }
 .chip-live {
   color: var(--ok);
-  border-color: rgba(46, 107, 86, 0.30);
+  border-color: #A7F3D0;
   background: var(--ok-soft);
 }
 
-/* Generously spaced editorial navigation tabs */
+/* Generously spaced navigation tabs */
 div[data-testid="stTabs"] { width: 100% !important; }
 div[data-testid="stTabs"] > div:first-child {
   overflow-x: auto !important;
@@ -195,7 +286,7 @@ div[data-testid="stTabs"] button[role="tab"] {
   flex: 0 0 auto !important;
   white-space: nowrap !important;
   min-height: 2.3rem !important;
-  border-radius: 10px !important;
+  border-radius: 9px !important;
   padding: 0.48rem 1.24rem !important;
   font-size: 0.87rem !important;
   font-weight: 600 !important;
@@ -203,7 +294,7 @@ div[data-testid="stTabs"] button[role="tab"] {
   border: 1px solid transparent !important;
   background: transparent !important;
   margin: 0 !important;
-  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease !important;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease !important;
 }
 div[data-testid="stTabs"] button[role="tab"] p {
   margin: 0 !important;
@@ -236,8 +327,8 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   margin: 1.5rem 0 0.72rem 0;
 }
 .section-hd h4 {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: 1.18rem;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 1.12rem;
   font-weight: 700;
   color: var(--ink);
   margin: 0;
@@ -279,7 +370,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   padding: 0.16rem 0.52rem;
   border-radius: 999px;
   background: var(--accent-soft);
-  border: 1px solid rgba(194, 94, 58, 0.28);
+  border: 1px solid #BFDBFE;
   color: var(--accent);
   white-space: nowrap;
 }
@@ -299,7 +390,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   grid-template-columns: 1.25fr 0.95fr;
   gap: 1rem;
   font-size: 0.79rem;
-  color: var(--muted);
+  color: var(--ink-2);
 }
 .scope-body strong { color: var(--ink); font-weight: 600; }
 @media (max-width: 780px) {
@@ -340,7 +431,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   .grid-5, .grid-4, .grid-3, .grid-2 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
 }
 
-/* Polaroid / field-guide media cards */
+/* Media cards */
 .media-card {
   display: grid;
   grid-template-rows: auto auto 1fr auto;
@@ -373,16 +464,16 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   height: 100%;
 }
 .media-title {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: 1.03rem;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--ink);
   line-height: 1.22;
 }
 .media-metric {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: 1.55rem;
-  font-weight: 700;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 1.52rem;
+  font-weight: 800;
   color: var(--accent);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -416,8 +507,8 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   letter-spacing: 0.08em;
 }
 .info-title {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: 1.02rem;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 0.98rem;
   font-weight: 700;
   color: var(--ink);
 }
@@ -428,12 +519,12 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   margin: 0;
 }
 
-/* Upload guide chips */
+/* Upload guide cards */
 .guide-card {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  padding: 0.85rem 1.05rem;
+  padding: 0.88rem 1.08rem;
   box-shadow: var(--shadow-sm);
   height: 100%;
 }
@@ -447,7 +538,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
 .guide-k-ok { color: var(--ok); }
 .guide-k-open { color: var(--accent); }
 .guide-text {
-  font-size: 0.81rem;
+  font-size: 0.82rem;
   color: var(--ink-2);
   line-height: 1.45;
   margin: 0;
@@ -483,10 +574,10 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   margin-bottom: 0.3rem;
 }
 .verdict {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: clamp(2rem, 3.2vw, 2.65rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: clamp(1.95rem, 3.1vw, 2.55rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
   line-height: 1.06;
   color: var(--ink);
   margin: 0;
@@ -510,10 +601,10 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   margin-right: 0.35rem;
   margin-top: 0.5rem;
 }
-.pill-ok   { background: var(--ok-soft); border: 1px solid rgba(46,107,86,0.30); color: var(--ok); }
-.pill-warn { background: var(--warn-soft); border: 1px solid rgba(168,100,18,0.32); color: var(--warn); }
-.pill-info { background: var(--accent-soft); border: 1px solid rgba(194,94,58,0.30); color: var(--accent); }
-.pill-bad  { background: var(--bad-soft); border: 1px solid rgba(166,58,58,0.32); color: var(--bad); }
+.pill-ok   { background: var(--ok-soft); border: 1px solid #A7F3D0; color: var(--ok); }
+.pill-warn { background: var(--warn-soft); border: 1px solid #FDE68A; color: var(--warn); }
+.pill-info { background: var(--accent-soft); border: 1px solid #BFDBFE; color: var(--accent); }
+.pill-bad  { background: var(--bad-soft); border: 1px solid #FECACA; color: var(--bad); }
 
 /* Unified score bars */
 .s-row { margin-bottom: 0.8rem; }
@@ -536,7 +627,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
 }
 .s-fill-probe { height: 100%; border-radius: 999px; background: var(--ok); }
 .s-fill-clip  { height: 100%; border-radius: 999px; background: var(--accent); }
-.s-fill-timm  { height: 100%; border-radius: 999px; background: #8B8376; }
+.s-fill-timm  { height: 100%; border-radius: 999px; background: #64748B; }
 
 /* Equal KPI cards */
 .kpi {
@@ -558,9 +649,9 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   color: var(--muted);
 }
 .kpi-v {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   font-size: 1.42rem;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   margin-top: 0.22rem;
@@ -649,7 +740,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   overflow: hidden;
 }
 .vs-fill-model { height: 100%; border-radius: 999px; background: var(--ok); }
-.vs-fill-short { height: 100%; border-radius: 999px; background: #B8AE9D; }
+.vs-fill-short { height: 100%; border-radius: 999px; background: #94A3B8; }
 .vs-pct { width: 46px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
 
 /* Mystery quiz card */
@@ -666,11 +757,11 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   gap: 0.35rem;
   padding: 0.22rem 0.66rem;
   border-radius: 999px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  border: 1px solid #BFDBFE;
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--ink-2);
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 
@@ -696,55 +787,58 @@ div[data-testid="stTabs"] [data-baseweb="tab-border"] {
   flex-shrink: 0;
 }
 
-/* Uploader */
-div[data-testid="stFileUploader"] section {
-  background: var(--panel);
-  border: 1.5px dashed rgba(194, 94, 58, 0.42);
-  border-radius: var(--r-md);
-  padding: 1.1rem 1.35rem;
-  box-shadow: var(--shadow-sm);
-}
-div[data-testid="stFileUploader"] section small,
-div[data-testid="stFileUploader"] section span {
-  color: var(--ink-2);
-}
-
-/* Buttons */
+/* Buttons — crisp white surface, cobalt hover, guaranteed dark ink */
 .stButton > button,
 .stDownloadButton > button {
   border-radius: var(--r-sm);
   border: 1px solid var(--line-hi);
-  background: var(--panel);
-  color: var(--ink);
+  background: #FFFFFF !important;
+  color: var(--ink) !important;
   font-weight: 600;
   font-size: 0.84rem;
   padding: 0.46rem 0.85rem;
   min-height: 2.35rem;
   box-shadow: var(--shadow-sm);
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.stButton > button p,
+.stDownloadButton > button p {
+  color: inherit !important;
+  margin: 0;
 }
 .stButton > button:hover,
 .stDownloadButton > button:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--ink);
+  border-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+  color: var(--accent-hi) !important;
 }
 .stButton > button:active { transform: translateY(1px); }
 
 /* Radio pills */
 div[data-testid="stRadio"] > div[role="radiogroup"] {
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 div[data-testid="stRadio"] label {
-  background: var(--panel);
+  background: #FFFFFF;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0.28rem 0.78rem;
+  padding: 0.3rem 0.8rem;
   transition: border-color 0.14s ease, background 0.14s ease;
 }
+div[data-testid="stRadio"] label p {
+  color: var(--ink-2) !important;
+  font-weight: 600;
+}
 div[data-testid="stRadio"] label:hover {
-  border-color: var(--line-hi);
-  background: var(--panel-2);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Toggle & slider labels */
+div[data-testid="stToggle"] label p,
+div[data-testid="stSlider"] label p {
+  color: var(--ink-2) !important;
+  font-weight: 500;
 }
 
 /* Matched image display */
@@ -829,10 +923,10 @@ div[data-testid="stImage"] img {
 
 .note-banner {
   background: var(--warn-soft);
-  border: 1px solid rgba(168, 100, 18, 0.30);
+  border: 1px solid #FDE68A;
   border-radius: var(--r-md);
   padding: 0.78rem 1rem;
-  color: #7C470A;
+  color: #92400E;
   font-size: 0.84rem;
   margin-bottom: 1rem;
 }
@@ -852,6 +946,7 @@ div[data-testid="stImage"] img {
   background: var(--panel-2);
   border: 1px solid var(--line);
   font-size: 0.84rem;
+  color: var(--ink);
 }
 
 div[data-testid="stChatMessage"] {
@@ -861,6 +956,7 @@ div[data-testid="stChatMessage"] {
   padding: 0.9rem 1.1rem;
   margin-bottom: 0.7rem;
   box-shadow: var(--shadow-sm);
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
