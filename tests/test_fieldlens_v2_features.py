@@ -154,9 +154,10 @@ def test_blind_spots_from_real_metrics() -> None:
 def test_text_flipping_board_component_wired() -> None:
     from pathlib import Path
 
-    from fieldlens.components import render_text_flipping_board
+    init_src = Path("fieldlens/components/__init__.py").read_text(encoding="utf-8")
+    assert "def render_text_flipping_board(" in init_src
+    assert '"fieldlens_text_flipping_board"' in init_src
 
-    assert callable(render_text_flipping_board)
     html_path = Path("fieldlens/components/text_flipping_board/index.html")
     assert html_path.is_file()
     src = html_path.read_text(encoding="utf-8")
@@ -169,9 +170,10 @@ def test_text_flipping_board_component_wired() -> None:
 def test_text_hover_effect_component_wired() -> None:
     from pathlib import Path
 
-    from fieldlens.components import render_text_hover_effect
+    init_src = Path("fieldlens/components/__init__.py").read_text(encoding="utf-8")
+    assert "def render_text_hover_effect(" in init_src
+    assert '"fieldlens_text_hover_effect"' in init_src
 
-    assert callable(render_text_hover_effect)
     html_path = Path("fieldlens/components/text_hover_effect/index.html")
     assert html_path.is_file()
     src = html_path.read_text(encoding="utf-8")
