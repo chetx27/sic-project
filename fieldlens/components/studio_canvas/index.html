@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: #F4F2EC;
+      font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
+      color-scheme: dark;
+    }
+    .canvas-shell {
+      position: relative;
+      background: #0B0D0C;
+      border: 1px solid rgba(244, 242, 236, 0.16);
+      overflow: hidden;
+      min-height: 440px;
+      height: 480px;
+      display: flex;
+      flex-direction: column;
+    }
+    .stage {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      cursor: grab;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(215, 243, 106, 0.04), transparent 65%),
+        linear-gradient(rgba(244, 242, 236, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(244, 242, 236, 0.025) 1px, transparent 1px),
+        #090B0A;
+      background-size: auto, 32px 32px, 32px 32px, auto;
+    }
+    .stage:active { cursor: grabbing; }
+    .layer-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      will-change: transform;
+    }
+    .img-stack {
+      position: relative;
+      max-width: 92%;
+      max-height: 92%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .img-stack img {
+      display: block;
+      max-width: 100%;
+      max-height: 410px;
+      object-fit: contain;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    #overlay-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+    }
+    .top-bar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .hud-tag {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      background: rgba(12, 14, 13, 0.78);
+      border: 1px solid rgba(244, 242, 236, 0.18);
+      backdrop-filter: blur(10px);
+      color: #C9CBC3;
+      pointer-events: auto;
+    }
+    .hud-tag strong { color: #D7F36A; font-weight: 600; }
+    .toolbar {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(14, 16, 15, 0.94);
+      border-top: 1px solid rgba(244, 242, 236, 0.12);
+    }
+    .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .tb-btn {
+      background: rgba(244, 242, 236, 0.05);
+      border: 1px solid rgba(244, 242, 236, 0.14);
+      color: #C9CBC3;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .tb-btn:hover { color: #F4F2EC; border-color: rgba(244, 242, 236, 0.34); }
+    .tb-btn.active {
+      color: #080909;
+      background: #D7F36A;
+      border-color: #D7F36A;
+    }
+    .opacity-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 10.5px;
+      color: #9A9D96;
+      padding: 0 4px;
+    }
+    input[type="range"] {
+      accent-color: #D7F36A;
+      width: 84px;
+      cursor: pointer;
+    }
+    .bbox-note {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 4;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 10px;
+      color: #9A9D96;
+      padding: 4px 8px;
+      background: rgba(12, 14, 13, 0.72);
+      border: 1px solid rgba(244, 242, 236, 0.12);
+    }
+    .canvas-shell:fullscreen {
+      height: 100vh;
+    }
+    .canvas-shell:fullscreen .img-stack img { max-height: 82vh; }
+    @media (max-width: 640px) {
+      .canvas-shell { height: 390px; min-height: 360px; }
+      .tb-btn { padding: 5px 8px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas-shell" id="shell">
+    <div class="stage" id="stage" aria-label="Interactive image inspection canvas">
+      <div class="top-bar">
+        <span class="hud-tag" id="mode-tag">VIEW · <strong>ORIGINAL</strong></span>
+        <span class="hud-tag" id="zoom-tag">100%</span>
+      </div>
+      <div class="layer-wrap" id="layer-wrap">
+        <div class="img-stack">
+          <img id="base-img" alt="Inspected input image" />
+          <img id="overlay-img" alt="Model activation overlay" style="opacity:0;" />
+        </div>
+      </div>
+      <div class="bbox-note" id="caption-tag">Drag to pan when zoomed · Scroll or buttons to zoom</div>
+    </div>
+
+    <div class="toolbar">
+      <div class="grp" role="group" aria-label="Display mode">
+        <button type="button" class="tb-btn active" data-mode="original">Original</button>
+        <button type="button" class="tb-btn" data-mode="heatmap" id="btn-heatmap">Heatmap</button>
+        <button type="button" class="tb-btn" data-mode="overlay" id="btn-overlay">Overlay</button>
+        <button type="button" class="tb-btn" data-mode="boxes" id="btn-boxes" style="display:none;">Boxes</button>
+      </div>
+      <div class="opacity-wrap" id="op-wrap">
+        <label for="op-range">BLEND</label>
+        <input type="range" id="op-range" min="0" max="100" value="60" />
+        <span id="op-val">60%</span>
+      </div>
+      <div class="grp" role="group" aria-label="Zoom controls">
+        <button type="button" class="tb-btn" id="btn-zout" aria-label="Zoom out">−</button>
+        <button type="button" class="tb-btn" id="btn-fit">Fit</button>
+        <button type="button" class="tb-btn" id="btn-zin" aria-label="Zoom in">+</button>
+        <button type="button" class="tb-btn" id="btn-fs" aria-label="Fullscreen">Fullscreen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let scale = 1.0, panX = 0, panY = 0;
+      let dragging = false, sx = 0, sy = 0;
+      let mode = "original";
+      let images = { original: "", heatmap: "", boxes: "" };
+
+      const shell = document.getElementById("shell");
+      const stage = document.getElementById("stage");
+      const wrap = document.getElementById("layer-wrap");
+      const baseImg = document.getElementById("base-img");
+      const overlayImg = document.getElementById("overlay-img");
+      const modeTag = document.getElementById("mode-tag");
+      const zoomTag = document.getElementById("zoom-tag");
+      const opRange = document.getElementById("op-range");
+      const opVal = document.getElementById("op-val");
+      const opWrap = document.getElementById("op-wrap");
+      const captionTag = document.getElementById("caption-tag");
+
+      function send(type, payload) {
+        window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, payload || {}), "*");
+      }
+
+      function applyTransform() {
+        wrap.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+        zoomTag.textContent = `${Math.round(scale * 100)}%`;
+      }
+
+      function applyMode() {
+        document.querySelectorAll("[data-mode]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.mode === mode);
+        });
+        if (mode === "original") {
+          baseImg.src = images.original;
+          overlayImg.style.opacity = "0";
+          opWrap.style.opacity = "0.35";
+          modeTag.innerHTML = "VIEW · <strong>ORIGINAL</strong>";
+        } else if (mode === "heatmap" && images.heatmap) {
+          baseImg.src = images.original;
+          overlayImg.src = images.heatmap;
+          overlayImg.style.opacity = "1";
+          opWrap.style.opacity = "0.35";
+          modeTag.innerHTML = "VIEW · <strong>HEATMAP</strong>";
+        } else if (mode === "overlay" && images.heatmap) {
+          baseImg.src = images.original;
+          overlayImg.src = images.heatmap;
+          overlayImg.style.opacity = String(Number(opRange.value) / 100);
+          opWrap.style.opacity = "1";
+          modeTag.innerHTML = "VIEW · <strong>OVERLAY</strong>";
+        } else if (mode === "boxes" && images.boxes) {
+          baseImg.src = images.boxes;
+          overlayImg.style.opacity = "0";
+          opWrap.style.opacity = "0.35";
+          modeTag.innerHTML = "VIEW · <strong>DETECTIONS</strong>";
+        }
+      }
+
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.addEventListener("click", () => { mode = b.dataset.mode; applyMode(); });
+      });
+      opRange.addEventListener("input", () => {
+        opVal.textContent = `${opRange.value}%`;
+        if (mode === "overlay") overlayImg.style.opacity = String(Number(opRange.value) / 100);
+      });
+      document.getElementById("btn-zin").addEventListener("click", () => {
+        scale = Math.min(4.0, scale * 1.25);
+        applyTransform();
+      });
+      document.getElementById("btn-zout").addEventListener("click", () => {
+        scale = Math.max(0.75, scale / 1.25);
+        if (scale <= 1.01) { panX = 0; panY = 0; }
+        applyTransform();
+      });
+      document.getElementById("btn-fit").addEventListener("click", () => {
+        scale = 1.0; panX = 0; panY = 0;
+        applyTransform();
+      });
+      document.getElementById("btn-fs").addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          shell.requestFullscreen && shell.requestFullscreen();
+        } else {
+          document.exitFullscreen && document.exitFullscreen();
+        }
+      });
+
+      stage.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        scale = Math.max(0.75, Math.min(4.0, scale * (e.deltaY < 0 ? 1.12 : 0.9)));
+        if (scale <= 1.01) { panX = 0; panY = 0; }
+        applyTransform();
+      }, { passive: false });
+
+      stage.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        sx = e.clientX - panX;
+        sy = e.clientY - panY;
+        stage.setPointerCapture(e.pointerId);
+      });
+      stage.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        panX = e.clientX - sx;
+        panY = e.clientY - sy;
+        applyTransform();
+      });
+      stage.addEventListener("pointerup", () => { dragging = false; });
+      stage.addEventListener("pointercancel", () => { dragging = false; });
+
+      window.addEventListener("message", (e) => {
+        if (!e.data || e.data.type !== "streamlit:render") return;
+        const a = e.data.args || {};
+        const prevOrig = images.original;
+        images.original = a.original_uri || "";
+        images.heatmap = a.heatmap_uri || "";
+        images.boxes = a.boxes_uri || "";
+        document.getElementById("btn-heatmap").style.display = images.heatmap ? "inline-flex" : "none";
+        document.getElementById("btn-overlay").style.display = images.heatmap ? "inline-flex" : "none";
+        document.getElementById("btn-boxes").style.display = images.boxes ? "inline-flex" : "none";
+        if (a.caption) captionTag.textContent = a.caption;
+        if (prevOrig !== images.original) {
+          mode = images.heatmap ? (a.default_mode || "overlay") : "original";
+          scale = 1.0; panX = 0; panY = 0;
+        }
+        applyMode();
+        applyTransform();
+        send("streamlit:setFrameHeight", { height: 536 });
+      });
+
+      send("streamlit:componentReady", { apiVersion: 1 });
+      send("streamlit:setFrameHeight", { height: 536 });
+    })();
+  </script>
+</body>
+</html>
