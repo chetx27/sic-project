@@ -1,9 +1,13 @@
-"""FieldLens — Visual Identifier & Inspection Studio.
+"""FieldLens — Open-World Visual Intelligence Platform.
 
-Models load lazily ONLY after the user uploads an image, captures from webcam,
-or clicks a sample button. All HTML interpolations escape dynamic strings with
-html.escape(). Styled in Warm Editorial Light (paper canvas, charcoal ink,
-terracotta & botanical sage accents).
+Combines calibrated dataset-trained specialist models (19 classes across 4 domains)
+with hierarchical open-world vision-language recognition (267 taxonomy concepts
+across 6 domains), honest uncertainty outcomes, Grad-CAM/Grad-CAM++ attribution,
+optional local multi-object detection, verifiable dataset intelligence, and
+consent-gated tracking.
+
+Styled in Crisp Daylight (#F8FAFC canvas, #FFFFFF cards, #0F172A ink, #2563EB cobalt).
+All dynamic HTML strings are escaped with html.escape().
 """
 
 from __future__ import annotations
@@ -38,12 +42,26 @@ from engine import (
     load_timm_bundle,
     load_trained_probes,
 )
+from fieldlens.active_learning import (
+    export_approved_retraining_bundle,
+    get_uncertain_queue,
+    save_consented_prediction,
+)
+from fieldlens.datasets import (
+    domain_label_map,
+    filter_records,
+    get_class_gallery_paths,
+    load_manifest_records,
+    summarize_dataset,
+)
+from fieldlens.detection import crop_detected_object, draw_detection_boxes, probe_detector_availability
+from fieldlens.orchestrator import build_copyable_summary, validate_image_bytes
+from fieldlens.taxonomy import Taxonomy, load_taxonomy, resolve_preview_image
 from history_store import (
     delete_prediction,
     export_history_csv,
     get_tracking_summary,
     list_predictions,
-    log_prediction,
     update_feedback,
 )
 from styles import CUSTOM_CSS
@@ -66,13 +84,6 @@ SAMPLE_GALLERY: List[Tuple[str, str, Path]] = [
     ("Dog", "Animals · train", SAMPLES_DIR / "dog.jpg"),
 ]
 
-DOMAIN_SHOWCASE: List[Tuple[str, str, str, str]] = [
-    ("animals", "Animals", "10 species · Animals-10", "samples/classes/animals/Dog.jpg"),
-    ("fruits", "Fruits", "4 classes · 75.2% 100×100", "samples/classes/fruits/Mango.jpg"),
-    ("crops", "Crops", "2 classes · PlantVillage lab", "samples/classes/crops/Diseased.jpg"),
-    ("roads", "Roads", "3 classes · RDD2022", "samples/classes/roads/Potholes.jpg"),
-]
-
 DEFAULT_TRAINED_CLASSES: Dict[str, List[str]] = {
     "animals": ["Butterfly", "Cat", "Chicken", "Cow", "Dog", "Elephant", "Horse", "Sheep", "Spider", "Squirrel"],
     "fruits": ["Apple", "Banana", "Mango", "Orange"],
@@ -80,45 +91,22 @@ DEFAULT_TRAINED_CLASSES: Dict[str, List[str]] = {
     "roads": ["Cracks", "Normal_Roads", "Potholes"],
 }
 
-
-def render_scope_disclaimer(trained_metrics: Optional[dict]) -> None:
-    """Compact top notice distinguishing trained dataset classes from open-world objects."""
-    domains_map: Dict[str, List[str]] = {}
-    metrics_domains = (trained_metrics or {}).get("domains", {})
-    for key in ("animals", "fruits", "crops", "roads"):
-        cls_list = metrics_domains.get(key, {}).get("classes") or DEFAULT_TRAINED_CLASSES[key]
-        domains_map[key] = [str(c) for c in cls_list]
-
-    total_classes = sum(len(v) for v in domains_map.values())
-    summary_counts = ", ".join(f"{dom.title()} ({len(clss)})" for dom, clss in domains_map.items())
-    trained_rows = "".join(
-        f"<div><strong>{esc(dom.title())}:</strong> {esc(', '.join(c.replace('_', ' ') for c in clss))}</div>"
-        for dom, clss in domains_map.items()
-    )
-    st.markdown(
-        '<div role="note" aria-label="What to upload and model scope" class="scope-strip">'
-        "<details><summary>"
-        '<span class="scope-tag">Upload Guide</span>'
-        f"<span><strong>Best accuracy:</strong> {total_classes} trained classes ({esc(summary_counts)}). "
-        "<strong>Everything else:</strong> answered by Open-World Zero-Shot (95+ labels · switch to SigLIP 2 for sharpest results).</span>"
-        '<span class="scope-toggle">See exact list</span>'
-        "</summary>"
-        '<div class="scope-body">'
-        f"<div>{trained_rows}</div>"
-        "<div><strong>How predictions are labeled:</strong> photos matching the 19 classes above use our calibrated dataset heads "
-        "(<em>Trained Dataset Match</em>). Unlisted objects — people, cars, food, rooms, exotic fruits, wildlife, documents — "
-        "are labeled <em>Open-World Zero-Shot</em> so you always know which engine answered. "
-        "Roads &amp; crops results are automated estimates, not professional inspections or diagnoses.</div>"
-        "</div></details></div>",
-        unsafe_allow_html=True,
-    )
-
 STATUS_COLORS: Dict[str, str] = {
     "unreviewed": "#64748B",
     "accepted": "#059669",
     "corrected": "#2563EB",
     "rejected": "#DC2626",
     "retrain_candidate": "#D97706",
+}
+
+SCOPE_OPTIONS: List[str] = list(DOMAIN_LABELS.keys()) + ["Plants", "General Objects"]
+
+OUTCOME_BADGES: Dict[str, Tuple[str, str, str]] = {
+    "confident": ("pill-ok", "Confident match", "card-hero card-hero-trained"),
+    "likely": ("pill-info", "Possible identification — verify", "card-hero"),
+    "alternatives": ("pill-warn", "Several plausible alternatives", "card-hero card-hero-uncertain"),
+    "general_only": ("pill-info", "General category only", "card-hero"),
+    "unsupported": ("pill-warn", "Low evidence / unsupported", "card-hero card-hero-uncertain"),
 }
 
 st.set_page_config(page_title="FieldLens", layout="wide", initial_sidebar_state="expanded")
@@ -131,7 +119,6 @@ def esc(value: object) -> str:
 
 @st.cache_data(show_spinner=False)
 def thumb_data_uri(path_str: str, size: Tuple[int, int] = (400, 300)) -> str:
-    """Create a lightweight cached JPEG data URI cropped cleanly for uniform CSS grids."""
     p = Path(path_str)
     if not p.exists():
         return ""
@@ -141,6 +128,16 @@ def thumb_data_uri(path_str: str, size: Tuple[int, int] = (400, 300)) -> str:
         buf = io.BytesIO()
         fitted.save(buf, format="JPEG", quality=84)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+@st.cache_resource(show_spinner=False)
+def cached_taxonomy() -> Taxonomy:
+    return load_taxonomy()
+
+
+@st.cache_resource(show_spinner=False)
+def cached_manifest_records():
+    return load_manifest_records()
 
 
 @st.cache_resource(show_spinner=False)
@@ -167,10 +164,58 @@ def load_json(path: Path) -> Optional[dict]:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
+def _image_to_png_bytes(arr_u8: np.ndarray) -> bytes:
+    buf = io.BytesIO()
+    Image.fromarray(arr_u8).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _center_zoom(arr_u8: np.ndarray, factor: float) -> np.ndarray:
+    if factor <= 1.01:
+        return arr_u8
+    h, w = arr_u8.shape[:2]
+    nh, nw = max(32, int(round(h / factor))), max(32, int(round(w / factor)))
+    y0, x0 = (h - nh) // 2, (w - nw) // 2
+    crop = arr_u8[y0 : y0 + nh, x0 : x0 + nw]
+    return np.asarray(Image.fromarray(crop).resize((w, h), Image.BICUBIC))
+
+
+def render_scope_disclaimer(trained_metrics: Optional[dict], tax: Taxonomy) -> None:
+    metrics_domains = (trained_metrics or {}).get("domains", {})
+    domains_map: Dict[str, List[str]] = {}
+    for key in ("animals", "fruits", "crops", "roads"):
+        cls_list = metrics_domains.get(key, {}).get("classes") or DEFAULT_TRAINED_CLASSES[key]
+        domains_map[key] = [str(c) for c in cls_list]
+
+    total_trained = sum(len(v) for v in domains_map.values())
+    total_tax = len(tax.nodes)
+    summary_counts = ", ".join(f"{dom.title()} ({len(clss)})" for dom, clss in domains_map.items())
+    trained_rows = "".join(
+        f"<div><strong>{esc(dom.title())}:</strong> {esc(', '.join(c.replace('_', ' ') for c in clss))}</div>"
+        for dom, clss in domains_map.items()
+    )
+    st.markdown(
+        '<div role="note" aria-label="Model scope and upload guide" class="scope-strip">'
+        "<details><summary>"
+        '<span class="scope-tag">Scope</span>'
+        f"<span><strong>{total_trained} dataset-trained classes</strong> ({esc(summary_counts)}) · "
+        f"<strong>{total_tax} taxonomy concepts</strong> via Open-World Zero-Shot (birds, flowers, vegetables, vehicles, food &amp; everyday items).</span>"
+        '<span class="scope-toggle">Exact list</span>'
+        "</summary>"
+        '<div class="scope-body">'
+        f"<div>{trained_rows}</div>"
+        "<div>Only the 19 classes above have supervised specialist heads. Everything else is matched zero-shot "
+        "and clearly marked <em>ZERO-SHOT</em> or <em>EXPERIMENTAL</em>. Road and crop outputs are preliminary "
+        "visual estimates, not certified engineering or agricultural diagnoses.</div>"
+        "</div></details></div>",
+        unsafe_allow_html=True,
+    )
+
+
 def render_bars(items, fill_class: str) -> str:
     return "".join(
         f'<div class="s-row">'
-        f'<div class="s-head"><span>{esc(p.label)}</span><span class="s-pct">{p.percentage:.1f}%</span></div>'
+        f'<div class="s-head"><span>{esc(p.label.replace("_", " "))}</span><span class="s-pct">{p.percentage:.1f}%</span></div>'
         f'<div class="s-track"><div class="{esc(fill_class)}" style="width:{max(1.5, min(100.0, p.percentage)):.1f}%"></div></div>'
         f"</div>"
         for p in items
@@ -251,27 +296,30 @@ def render_reliability_svg(bins: List[Dict[str, float]], title: str) -> str:
         elems.insert(1, f'<polyline fill="none" stroke="#059669" stroke-width="1.8" points="{" ".join(pts)}"/>')
     return (
         f'<div class="chart-box">'
-        f'<div class="chart-title"><span>{esc(title)}</span><span>Diagonal = ideal</span></div>'
-        f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:190px;display:block;" role="img" aria-label="Reliability diagram">'
+        f'<div class="chart-title"><span>{esc(title)}</span><span>Dashed = perfect</span></div>'
+        f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:185px;display:block;" role="img" aria-label="Reliability diagram">'
         f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E2E8F0"/>'
         f'{"".join(elems)}'
-        f'<text x="{w / 2}" y="{h - 6}" fill="#64748B" font-size="9" text-anchor="middle">Mean confidence</text>'
+        f'<text x="{w / 2}" y="{h - 6}" fill="#64748B" font-size="9" text-anchor="middle">Predicted confidence</text>'
         f'<text x="10" y="{h / 2}" fill="#64748B" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Accuracy</text>'
         f"</svg></div>"
     )
 
 
 def render_risk_coverage_svg(curve: List[Dict[str, float]], title: str) -> str:
-    if not curve:
-        return ""
+    pts = []
     w, h, pad = 260, 175, 28
     plot_w, plot_h = w - 2 * pad, h - 2 * pad
-    max_err = max(0.05, max(float(p["error_rate"]) for p in curve))
-    pts = [f'{pad + float(p["coverage"]) * plot_w:.1f},{(h - pad) - (float(p["error_rate"]) / max_err) * plot_h:.1f}' for p in curve]
+    for p in curve:
+        if p.get("count", 0) <= 0:
+            continue
+        pts.append(f"{pad + float(p['coverage']) * plot_w:.1f},{(h - pad) - float(p['error_rate']) * plot_h:.1f}")
+    if not pts:
+        return ""
     return (
         f'<div class="chart-box">'
-        f'<div class="chart-title"><span>{esc(title)}</span><span>Max err {max_err * 100:.1f}%</span></div>'
-        f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:190px;display:block;" role="img" aria-label="Risk-coverage curve">'
+        f'<div class="chart-title"><span>{esc(title)}</span><span>Lower = better</span></div>'
+        f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:185px;display:block;" role="img" aria-label="Risk-coverage curve">'
         f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E2E8F0"/>'
         f'<polyline fill="none" stroke="#2563EB" stroke-width="2" points="{" ".join(pts)}"/>'
         f'<text x="{w / 2}" y="{h - 6}" fill="#64748B" font-size="9" text-anchor="middle">Coverage</text>'
@@ -281,40 +329,40 @@ def render_risk_coverage_svg(curve: List[Dict[str, float]], title: str) -> str:
 
 
 def render_bar_svg(counts: Dict[str, int], title: str) -> str:
-    items = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    items = list(counts.items())
     if not items:
         return ""
     mx = max(1, max(v for _, v in items))
-    row_h = 24
-    h = len(items) * row_h + 10
-    rows = "".join(
-        f'<text x="0" y="{6 + i * row_h + 14}" fill="#334155" font-size="10.5">{esc(lbl)}</text>'
-        f'<rect x="120" y="{6 + i * row_h + 4}" width="{max(3.0, (cnt / mx) * 195.0):.1f}" height="12" rx="3" fill="#2563EB" fill-opacity="0.86"/>'
-        f'<text x="{127 + max(3.0, (cnt / mx) * 195.0):.1f}" y="{6 + i * row_h + 14}" fill="#64748B" font-size="10">{cnt}</text>'
-        for i, (lbl, cnt) in enumerate(items)
-    )
+    bh = max(135, len(items) * 26 + 18)
+    rows = []
+    for i, (lbl, val) in enumerate(items):
+        y = 10 + i * 26
+        bw = (val / mx) * 140.0
+        rows.append(
+            f'<text x="106" y="{y + 12}" fill="#334155" font-size="10" text-anchor="end">{esc(str(lbl).replace("_", " "))}</text>'
+            f'<rect x="114" y="{y + 2}" width="{max(2.0, bw):.1f}" height="14" rx="4" fill="#2563EB" fill-opacity="0.86"/>'
+            f'<text x="{120 + max(2.0, bw):.1f}" y="{y + 12}" fill="#0F172A" font-size="10" font-weight="600">{val}</text>'
+        )
     return (
         f'<div class="chart-box">'
-        f'<div class="chart-title"><span>{esc(title)}</span><span>Max {mx}</span></div>'
-        f'<svg viewBox="0 0 365 {h}" style="width:100%;height:{min(290, h)}px;display:block;" role="img" aria-label="{esc(title)}">{rows}</svg>'
+        f'<div class="chart-title"><span>{esc(title)}</span><span>n = {sum(v for _, v in items):,}</span></div>'
+        f'<svg viewBox="0 0 300 {bh}" style="width:100%;height:{bh}px;display:block;" role="img" aria-label="Bar chart">{"".join(rows)}</svg>'
         f"</div>"
     )
 
 
 def render_threshold_sim_svg(curve: List[Dict[str, float]], active_pt: Dict[str, float], title: str) -> str:
-    """Interactive risk-coverage SVG highlighting the user-selected confidence threshold."""
-    if not curve:
-        return ""
-    valid = [p for p in curve if int(p.get("count", 0)) > 0] or curve
-    w, h, pad = 320, 175, 28
+    pts = []
+    w, h, pad = 260, 180, 28
     plot_w, plot_h = w - 2 * pad, h - 2 * pad
-    max_err = max(0.05, max(float(p["error_rate"]) for p in valid))
-    pts = [
-        f'{pad + float(p["coverage"]) * plot_w:.1f},{(h - pad) - (float(p["error_rate"]) / max_err) * plot_h:.1f}'
-        for p in valid
-    ]
+    for p in curve:
+        if p.get("count", 0) <= 0:
+            continue
+        pts.append(f"{pad + float(p['coverage']) * plot_w:.1f},{(h - pad) - float(p['error_rate']) * plot_h:.1f}")
+    if not pts:
+        return ""
     ax = pad + float(active_pt["coverage"]) * plot_w
-    ay = (h - pad) - (float(active_pt["error_rate"]) / max_err) * plot_h
+    ay = (h - pad) - float(active_pt["error_rate"]) * plot_h
     return (
         f'<div class="chart-box">'
         f'<div class="chart-title"><span>{esc(title)}</span><span>Threshold {float(active_pt["threshold"]):.2f}</span></div>'
@@ -330,7 +378,6 @@ def render_threshold_sim_svg(curve: List[Dict[str, float]], active_pt: Dict[str,
 
 
 def render_mystery_quiz(trained_metrics: Optional[dict]) -> Optional[Tuple[str, str]]:
-    """Interactive spot-the-class quiz using real dataset preview images (zero model load)."""
     pool: List[Tuple[str, str, Path]] = []
     domains_data = (trained_metrics or {}).get("domains", {})
     for dom in ("animals", "fruits", "crops", "roads"):
@@ -350,7 +397,7 @@ def render_mystery_quiz(trained_metrics: Optional[dict]) -> Optional[Tuple[str, 
     rnd = int(st.session_state["quiz_round"])
     rng = random.Random(101 + rnd * 17)
     target_dom, target_cls, target_path = pool[rnd % len(pool)]
-    distractors = [c for d, c, _ in pool if c != target_cls]
+    distractors = [c for _, c, _ in pool if c != target_cls]
     options = sorted(rng.sample(distractors, 3) + [target_cls])
 
     f1_txt = "—"
@@ -373,14 +420,13 @@ def render_mystery_quiz(trained_metrics: Optional[dict]) -> Optional[Tuple[str, 
             '<div class="quiz-box">'
             '<div class="eyebrow">Quick Challenge · Beat the Classifier</div>'
             '<p style="margin:0 0 0.7rem 0;font-size:0.9rem;color:#334155;">'
-            "Pick the label you think matches this photo before running the model.</p></div>",
+            "Guess the trained dataset label before running the model.</p></div>",
             unsafe_allow_html=True,
         )
         ans = st.session_state.get("quiz_answered")
         opt_cols = st.columns(2, gap="small")
         for idx, opt in enumerate(options):
-            label = opt.replace("_", " ")
-            if opt_cols[idx % 2].button(label, key=f"quiz_opt_{rnd}_{opt}", width="stretch", disabled=ans is not None):
+            if opt_cols[idx % 2].button(opt.replace("_", " "), key=f"quiz_opt_{rnd}_{opt}", width="stretch", disabled=ans is not None):
                 st.session_state["quiz_answered"] = opt
                 st.session_state["quiz_total"] += 1
                 if opt == target_cls:
@@ -398,157 +444,28 @@ def render_mystery_quiz(trained_metrics: Optional[dict]) -> Optional[Tuple[str, 
                 st.session_state["quiz_round"] = rnd + 1
                 st.session_state["quiz_answered"] = None
                 st.rerun()
-            if ac2.button("Inspect with FieldLens", key=f"quiz_inspect_{rnd}", width="stretch"):
+            if ac2.button("Inspect in Studio", key=f"quiz_inspect_{rnd}", width="stretch"):
                 inspect_click = (clean_target, str(target_path))
     return inspect_click
 
 
-def render_ready_landing(trained_metrics: Optional[dict], track_summary: dict) -> Optional[Tuple[str, str]]:
-    """Balanced studio landing with interactive explorer, threshold simulator, and samples below."""
-    # 0. Clear visual "What to upload" two-card distinction (zero bloat)
+def render_minimal_studio_landing(tax: Taxonomy) -> Optional[Tuple[str, str]]:
+    """Calm, minimal upload-first landing screen with sample photos below."""
     st.markdown(
-        '<div class="grid-2">'
-        '<div class="guide-card"><div class="guide-k guide-k-ok">Calibrated 19-Class Models</div>'
-        '<p class="guide-text">Best precision for <strong>Animals</strong> (10), <strong>Fruits</strong> (Apple, Banana, Mango, Orange), '
-        '<strong>Crops</strong> (Healthy / Diseased leaves), and <strong>Roads</strong> (Cracks, Normal, Potholes).</p></div>'
-        '<div class="guide-card"><div class="guide-k guide-k-open">Open-World Mode · 95+ Labels</div>'
-        '<p class="guide-text">People, cars, food, drinks, wildlife, exotic fruits, plants, rooms, or documents. '
-        'Pick <strong>SigLIP 2 Base</strong> in the sidebar for sharpest real-world answers.</p></div>'
-        '</div>',
+        '<div class="grid-2" style="margin-top:0.35rem;">'
+        '<div class="guide-card"><div class="guide-k guide-k-ok">Specialist Engine · 19 Trained Classes</div>'
+        '<p class="guide-text">Calibrated heads for <strong>Animals</strong> (10), <strong>Fruits</strong> (Apple, Banana, Mango, Orange), '
+        '<strong>Crops</strong> (Healthy / Diseased), and <strong>Roads</strong> (Cracks, Normal, Potholes).</p></div>'
+        f'<div class="guide-card"><div class="guide-k guide-k-open">Open-World Engine · {len(tax.nodes)} Concepts</div>'
+        '<p class="guide-text">Birds, flowers, vegetables, trees, vehicles, food, household items, or landscapes. '
+        'Uncertain guesses return <em>Possible identification</em> instead of forcing an answer.</p></div>'
+        "</div>",
         unsafe_allow_html=True,
     )
 
-    # 1. Domain performance overview (equal-height 4-column grid)
     st.markdown(
-        '<div class="section-hd"><h4>Trained Domains</h4>'
-        "<span>Held-out test accuracy on leak-free manifest splits</span></div>",
-        unsafe_allow_html=True,
-    )
-    dom_cards = []
-    for key, title, subtitle, img_rel in DOMAIN_SHOWCASE:
-        uri = thumb_data_uri(str(PROJECT_ROOT / img_rel), (400, 300))
-        img_tag = f'<img src="{uri}" alt="{esc(title)} preview">' if uri else ""
-        acc_str = "—"
-        meta = esc(subtitle)
-        pill_cls, pill_txt = "pill-info", "Ready"
-        if trained_metrics and key in trained_metrics.get("domains", {}):
-            dm = trained_metrics["domains"][key]
-            acc_str = f"{dm['test_accuracy'] * 100:.1f}%"
-            winner = esc(dm.get("winner", dm.get("model_kind", "probe")))
-            meta = f"{esc(subtitle)} · <code>{winner}</code> · ECE {dm['ece_calibrated']:.4f}"
-            if key in ("roads", "crops"):
-                pill_cls, pill_txt = "pill-warn", "Shortcut risk"
-            else:
-                pill_cls, pill_txt = "pill-ok", "Strong split"
-        dom_cards.append(
-            f'<article class="media-card">{img_tag}'
-            f'<div class="media-body">'
-            f'<div class="media-metric">{esc(acc_str)}</div>'
-            f'<div class="media-title">{esc(title)}</div>'
-            f'<div class="media-meta">{meta}</div>'
-            f'<div class="media-foot"><span class="{pill_cls}">{esc(pill_txt)}</span></div>'
-            f"</div></article>"
-        )
-    st.markdown(f'<div class="grid-4">{"".join(dom_cards)}</div>', unsafe_allow_html=True)
-
-    # 2. Interactive Explorer & Confidence Threshold Simulator (zero model load)
-    domains_data = (trained_metrics or {}).get("domains", {})
-    if domains_data:
-        st.markdown(
-            '<div class="section-hd"><h4>Interactive Lab</h4>'
-            "<span>Explore every trained class and test how confidence gating trades coverage for accuracy</span></div>",
-            unsafe_allow_html=True,
-        )
-        pick_key = st.radio(
-            "Explore domain",
-            ["animals", "fruits", "crops", "roads"],
-            format_func=lambda k: f"{k.title()} ({len(domains_data.get(k, {}).get('classes', []))})",
-            horizontal=True,
-            key="landing_dom_pick",
-            label_visibility="collapsed",
-        )
-        dm = domains_data.get(pick_key, {})
-        left_col, right_col = st.columns([1.22, 1.0], gap="large")
-
-        with left_col:
-            sb = dm.get("shortcut_baselines", {})
-            best_sb_lbl, best_sb_val = "Chance", float(sb.get("chance", 0.0))
-            for sk, sl in [("metadata_only", "Metadata"), ("image_size_only", "Image size"), ("mean_rgb_only", "Mean RGB")]:
-                val = float(sb.get(sk, 0.0))
-                if val > best_sb_val:
-                    best_sb_lbl, best_sb_val = sl, val
-            model_acc = float(dm.get("test_accuracy", 0.0))
-            st.markdown(
-                '<div class="card">'
-                f'<div class="eyebrow">{esc(pick_key.title())} · Model vs. Strongest Shortcut Baseline</div>'
-                '<div class="vs-row">'
-                f'<span class="vs-label">{esc(dm.get("winner", "Model"))}</span>'
-                f'<div class="vs-track"><div class="vs-fill-model" style="width:{model_acc * 100:.1f}%"></div></div>'
-                f'<span class="vs-pct">{model_acc * 100:.1f}%</span>'
-                "</div>"
-                '<div class="vs-row">'
-                f'<span class="vs-label">{esc(best_sb_lbl)}</span>'
-                f'<div class="vs-track"><div class="vs-fill-short" style="width:{best_sb_val * 100:.1f}%"></div></div>'
-                f'<span class="vs-pct">{best_sb_val * 100:.1f}%</span>'
-                "</div>"
-                "</div>",
-                unsafe_allow_html=True,
-            )
-
-            f1_by_cls = {str(p["class_name"]): float(p["f1"]) for p in dm.get("per_class", [])}
-            cls_cards = []
-            for cname in dm.get("classes", []):
-                img_path = PROJECT_ROOT / "samples" / "classes" / pick_key / f"{cname}.jpg"
-                uri = thumb_data_uri(str(img_path), (240, 180))
-                img_tag = f'<img src="{uri}" alt="{esc(cname)}">' if uri else ""
-                f1_txt = f"{f1_by_cls[cname] * 100:.0f}%" if cname in f1_by_cls else "—"
-                cls_cards.append(
-                    f'<div class="mini-card">{img_tag}'
-                    f'<div class="mini-meta"><span>{esc(cname.replace("_", " "))}</span>'
-                    f'<span class="mini-f1">{esc(f1_txt)}</span></div></div>'
-                )
-            st.markdown(
-                f'<div class="eyebrow" style="margin-top:0.2rem;">Class Reference &amp; Per-Class Test F1</div>'
-                f'<div class="mini-grid">{"".join(cls_cards)}</div>',
-                unsafe_allow_html=True,
-            )
-
-        with right_col:
-            rc_curve = [p for p in dm.get("risk_coverage", []) if int(p.get("count", 0)) > 0]
-            if rc_curve:
-                thr = st.slider(
-                    "Abstain when top confidence is below",
-                    min_value=0.0,
-                    max_value=0.95,
-                    value=0.60,
-                    step=0.05,
-                    key=f"landing_thr_{pick_key}",
-                )
-                active_pt = min(rc_curve, key=lambda p: abs(float(p["threshold"]) - thr))
-                n_total = int(dm.get("n_test", active_pt["count"]))
-                n_kept = int(active_pt["count"])
-                n_abstain = max(0, n_total - n_kept)
-                acc_kept = (1.0 - float(active_pt["error_rate"])) * 100.0
-                st.markdown(
-                    render_threshold_sim_svg(dm.get("risk_coverage", []), active_pt, f"Confidence Gate · {pick_key.title()}"),
-                    unsafe_allow_html=True,
-                )
-                st.markdown(
-                    '<div class="grid-3">'
-                    f'<div class="kpi"><div class="kpi-k">Coverage</div><div class="kpi-v">{float(active_pt["coverage"]) * 100:.1f}%</div><div class="kpi-sub">{n_kept}/{n_total} test imgs</div></div>'
-                    f'<div class="kpi"><div class="kpi-k">Accuracy</div><div class="kpi-v">{acc_kept:.1f}%</div><div class="kpi-sub">On kept images</div></div>'
-                    f'<div class="kpi"><div class="kpi-k">Abstained</div><div class="kpi-v">{n_abstain}</div><div class="kpi-sub">Deferred to review</div></div>'
-                    "</div>",
-                    unsafe_allow_html=True,
-                )
-
-    # 2b. Interactive photo quiz (zero model download)
-    quiz_click = render_mystery_quiz(trained_metrics)
-
-    # 3. Quick Test Samples (moved below interactive overview)
-    st.markdown(
-        '<div class="section-hd"><h4>Quick Test Samples</h4>'
-        "<span>Models load on click · samples come from the train split (upload your own image for unseen tests)</span></div>",
+        '<div class="section-hd"><h4>Sample Images</h4>'
+        "<span>Click any photo to run the full pipeline — browse all 267 classes in Explore</span></div>",
         unsafe_allow_html=True,
     )
     sample_cards_html = []
@@ -567,30 +484,36 @@ def render_ready_landing(trained_metrics: Optional[dict], track_summary: dict) -
     for i, (lbl, _sub, path) in enumerate(SAMPLE_GALLERY):
         if btn_cols[i].button(f"Run {lbl}", key=f"qs_{lbl}", width="stretch"):
             clicked = (lbl, str(path))
+    return clicked
 
-    # 4. Architecture & Tracker snapshot
-    agr = f"{track_summary['agreement_rate'] * 100:.0f}%" if track_summary["agreement_rate"] is not None else "—"
+
+def render_task_breakdown(tasks: List[Dict[str, object]], heading: str) -> None:
+    cards = []
+    for t in tasks:
+        st_code = str(t.get("status", "ZERO-SHOT"))
+        score_str = ""
+        if t.get("score") is not None:
+            score_str = f" · {float(t['score']) * 100:.0f}%"
+        cards.append(
+            f'<div class="task-item">'
+            f'<div class="task-head"><span class="task-name">{esc(t.get("task_name", ""))}</span>'
+            f'<span class="badge-xs badge-{esc(st_code)}">{esc(st_code.replace("_", " "))}</span></div>'
+            f'<div class="task-val">{esc(t.get("label", ""))}{esc(score_str)}</div>'
+            f'<div class="task-note">{esc(t.get("note", ""))}</div>'
+            f"</div>"
+        )
     st.markdown(
-        '<div class="grid-3">'
-        '<div class="info-card"><div class="info-num">01 · TWO ENGINES</div>'
-        '<div class="info-title">Trained Heads + SigLIP / CLIP</div>'
-        '<p class="info-desc">Uses calibrated dataset heads for in-scope classes and automatically routes unlisted objects to 95+ open-world labels.</p></div>'
-        '<div class="info-card"><div class="info-num">02 · EXPLAINABILITY</div>'
-        '<div class="info-title">Grad-CAM++ &amp; Retrieval</div>'
-        '<p class="info-desc">Inspect activation maps across top-5 ImageNet classes plus the 5 nearest training-split neighbors by cosine similarity.</p></div>'
-        f'<div class="info-card"><div class="info-num">03 · LIVE TRACKER</div>'
-        f'<div class="info-title">{track_summary["total_logged"]} Runs Logged · {esc(agr)} Agreement</div>'
-        f'<p class="info-desc">{track_summary["reviewed_count"]} reviewed · {track_summary["retrain_count"]} queued for retraining · {track_summary["ood_count"]} OOD flags in SQLite.</p></div>'
-        "</div>",
+        f'<div class="eyebrow" style="margin-top:0.2rem;">{esc(heading)}</div>'
+        f'<div class="task-list">{"".join(cards)}</div>',
         unsafe_allow_html=True,
     )
-    return clicked or quiz_click
 
 
 def render_studio_result(
     filename: str,
+    original_pil: Image.Image,
     result: ClassificationResult,
-    overlay,
+    overlay: Optional[np.ndarray],
     cropped_rgb: np.ndarray,
     trained_metrics: Optional[dict],
     shortcut_metrics: Optional[dict],
@@ -598,42 +521,93 @@ def render_studio_result(
     api_key: str,
 ) -> None:
     col_stage, col_deck = st.columns([1.15, 1.0], gap="large")
-    cam_tgt = result.cam_target_label or result.timm_top5[0].label
+    cam_tgt = result.cam_target_label or (result.timm_top5[0].label if result.timm_top5 else "top class")
 
     with col_stage:
+        view_options = ["Input RGB"]
         if overlay is not None:
-            view = st.radio(
-                f"View {filename}",
-                ["Side by Side", result.cam_method, "Input RGB"],
-                horizontal=True,
-                key=f"view_{filename}_{result.backbone_id}_{result.cam_method}_{cam_tgt}",
-                label_visibility="collapsed",
+            view_options = ["Side by Side", result.cam_method, "Input RGB"]
+        if result.detector_available and result.detector_objects:
+            view_options.append("Detected Objects")
+
+        vc1, vc2 = st.columns([1.6, 0.7], vertical_alignment="center")
+        view = vc1.radio(
+            f"View {filename}",
+            view_options,
+            horizontal=True,
+            key=f"view_{filename}_{result.backbone_id}_{result.cam_method}_{cam_tgt}",
+            label_visibility="collapsed",
+        )
+        zoom = vc2.select_slider(
+            "Zoom",
+            options=[1.0, 1.5, 2.0],
+            value=1.0,
+            format_func=lambda v: f"{v:.1f}×" if v > 1.0 else "1×",
+            key=f"zoom_{filename}_{result.image_sha256}",
+            label_visibility="collapsed",
+        )
+
+        export_arr = _center_zoom(overlay if overlay is not None else cropped_rgb, zoom)
+        if view == "Side by Side" and overlay is not None:
+            c1, c2 = st.columns(2, gap="small")
+            c1.image(_center_zoom(cropped_rgb, zoom), caption="Input RGB (384×384 crop)", width="stretch")
+            c2.image(_center_zoom(overlay, zoom), caption=f"{result.cam_method} · {cam_tgt}", width="stretch")
+        elif view == result.cam_method and overlay is not None:
+            st.image(_center_zoom(overlay, zoom), caption=f"{result.cam_method} · {cam_tgt} (model activation)", width="stretch")
+        elif view == "Detected Objects" and result.detector_objects:
+            from fieldlens.detection import DetectionObject
+
+            objs = [
+                DetectionObject(
+                    label=str(o["label"]),
+                    confidence=float(o["confidence"]),
+                    bbox_xyxy=tuple(int(v) for v in o["bbox_xyxy"]),
+                    description=str(o.get("description", "")),
+                )
+                for o in result.detector_objects
+            ]
+            boxed = np.asarray(draw_detection_boxes(original_pil, objs))
+            st.image(boxed, caption=f"{len(objs)} detected object(s)", width="stretch")
+            export_arr = boxed
+            pick_obj_idx = st.selectbox(
+                "Inspect detected object",
+                list(range(len(objs))),
+                format_func=lambda i: f"#{i+1} {objs[i].label} ({objs[i].confidence*100:.0f}%)",
+                key=f"det_pick_{filename}",
             )
-            if view == "Side by Side":
-                c1, c2 = st.columns(2, gap="small")
-                c1.image(cropped_rgb, caption="Input RGB (384×384 crop)", width="stretch")
-                c2.image(overlay, caption=f"{result.cam_method} · {cam_tgt}", width="stretch")
-            elif view == result.cam_method:
-                st.image(overlay, caption=f"{result.cam_method} · {cam_tgt} (timm backbone)", width="stretch")
-            else:
-                st.image(cropped_rgb, caption="Preprocessed RGB input", width="stretch")
+            st.image(crop_detected_object(original_pil, objs[pick_obj_idx]), caption=objs[pick_obj_idx].description, width=240)
         else:
-            st.image(cropped_rgb, caption="Preprocessed RGB input", width="stretch")
+            st.image(_center_zoom(cropped_rgb, zoom), caption="Preprocessed RGB input", width="stretch")
             if result.gradcam_error:
                 st.warning(f"{result.cam_method} unavailable: {result.gradcam_error}")
 
+        dl_png_col, cap_col = st.columns([0.9, 2.1], vertical_alignment="center")
+        dl_png_col.download_button(
+            "Download annotated PNG",
+            data=_image_to_png_bytes(export_arr),
+            file_name=f"{Path(filename).stem}_fieldlens.png",
+            mime="image/png",
+            key=f"dl_png_{filename}_{result.image_sha256}_{view}_{zoom}",
+            width="stretch",
+        )
         cam_note = ""
         if result.cam_stats:
             cs = result.cam_stats
-            cam_note = f" · Peak **{cs['peak_quadrant']}** (`{cs['peak_x_pct']:.0f}%, {cs['peak_y_pct']:.0f}%`), center/border **{cs['center_vs_border_ratio']:.2f}×**"
-        st.caption(f"{result.image_width}×{result.image_height} px · {result.input_mode} → RGB{cam_note}")
+            cam_note = f"Peak **{cs['peak_quadrant']}** (`{cs['peak_x_pct']:.0f}%, {cs['peak_y_pct']:.0f}%`) · center/border **{cs['center_vs_border_ratio']:.2f}×**"
+        cap_col.caption(f"{result.image_width}×{result.image_height} px · {result.input_mode} → RGB" + (f" · {cam_note}" if cam_note else ""))
+
+        if not result.detector_available:
+            st.markdown(
+                f'<div class="info-banner"><strong>Whole-image mode:</strong> {esc(result.detector_status)}</div>',
+                unsafe_allow_html=True,
+            )
 
         lat = result.latency
         st.markdown(
             '<div class="grid-4">'
             f'<div class="kpi"><div class="kpi-k">Preprocess</div><div class="kpi-v">{lat.preprocess_ms:.0f} ms</div></div>'
             f'<div class="kpi"><div class="kpi-k">timm pass</div><div class="kpi-v">{lat.timm_forward_ms:.0f} ms</div></div>'
-            f'<div class="kpi"><div class="kpi-k">OpenCLIP</div><div class="kpi-v">{lat.clip_forward_ms:.0f} ms</div></div>'
+            f'<div class="kpi"><div class="kpi-k">Open-World</div><div class="kpi-v">{lat.clip_forward_ms:.0f} ms</div></div>'
             f'<div class="kpi"><div class="kpi-k">{esc(result.cam_method)}</div><div class="kpi-v">{lat.gradcam_ms:.0f} ms</div></div>'
             "</div>",
             unsafe_allow_html=True,
@@ -641,32 +615,62 @@ def render_studio_result(
         st.markdown(render_luminance_histogram_svg(cropped_rgb), unsafe_allow_html=True)
 
     with col_deck:
-        if result.verdict_kind == "trained_match":
-            badge = '<span class="pill-ok">Trained dataset match</span>'
-            hero_cls = "card-hero card-hero-trained"
-        elif result.verdict_kind == "open_world":
-            badge = '<span class="pill-info">Open-world zero-shot (outside 19 classes)</span>' if result.open_world_outside_trained else '<span class="pill-info">Zero-shot answer</span>'
-            hero_cls = "card-hero"
-        else:
-            badge = '<span class="pill-warn">Uncertain · low confidence</span>'
-            hero_cls = "card-hero card-hero-uncertain"
+        pill_cls, outcome_txt, hero_cls = OUTCOME_BADGES.get(
+            result.outcome_code, ("pill-info", result.outcome_code.title(), "card-hero")
+        )
+        display_title = result.primary_label.replace("_", " ")
+        if result.outcome_code == "likely" and not display_title.lower().startswith("possible identification"):
+            display_title = f"Possible identification: {display_title}"
+        elif result.outcome_code == "unsupported":
+            display_title = "Unrecognized / low evidence"
+
         ood_pill = (
             f'<span class="pill-warn">OOD dist {result.trained_ood_distance:.3f}</span>'
             if result.trained_is_ood and result.trained_ood_distance is not None
             else ""
         )
-        sig_note = f" · SigLIP match {result.siglip_max_sigmoid * 100:.0f}%" if result.siglip_max_sigmoid is not None else ""
+        sig_note = f" · SigLIP sigmoid {result.siglip_max_sigmoid * 100:.0f}%" if result.siglip_max_sigmoid is not None else ""
+        score_kind_tag = (
+            "classifier probability"
+            if result.verdict_kind == "trained_match"
+            else "relative zero-shot score"
+        )
+        lineage_html = (
+            f'<div class="lineage-bar">{esc(result.lineage_text)}</div>'
+            if result.lineage_text
+            else ""
+        )
+        explain_html = (
+            f'<p class="plain-explain">{esc(result.plain_explanation)}</p>'
+            if result.plain_explanation
+            else ""
+        )
         st.markdown(
             f'<div class="{hero_cls}">'
-            f'<div class="eyebrow">{esc(result.primary_source)} · {esc(result.domain_mode)}</div>'
-            f'<div class="verdict">{esc(result.primary_label.title())}</div>'
-            f'<div class="meta-line">{result.primary_confidence * 100:.1f}%{esc(sig_note)} · Entropy {result.clip_entropy_norm:.2f} · Total {result.latency.total_ms:.0f} ms</div>'
-            f"{badge}{ood_pill}"
+            f'<div class="eyebrow">{esc(result.primary_source)}</div>'
+            f'<div class="verdict">{esc(display_title)}</div>'
+            f"{lineage_html}"
+            f'<div class="meta-line">{result.primary_confidence * 100:.1f}% {esc(score_kind_tag)}{esc(sig_note)} · Total {result.latency.total_ms:.0f} ms</div>'
+            f"{explain_html}"
+            f'<span class="{pill_cls}">{esc(outcome_txt)}</span>{ood_pill}'
             f"</div>",
             unsafe_allow_html=True,
         )
 
-        # Compact aligned reference strip
+        if result.disagreement_note:
+            st.markdown(
+                f'<div class="disagree-banner"><strong>Model disagreement detected:</strong> {esc(result.disagreement_note)}</div>',
+                unsafe_allow_html=True,
+            )
+
+        if result.task_breakdown:
+            heading = (
+                "Crop Task Breakdown (Species · Health · Symptom · Caveat)"
+                if (result.trained_domain == "crops" or "crop" in result.lineage_text.lower() or "leaf" in result.lineage_text.lower())
+                else "Road Task Breakdown (Surface · Defect · Localization · Severity)"
+            )
+            render_task_breakdown(result.task_breakdown, heading)
+
         if result.reference_image_path:
             ref_path = PROJECT_ROOT / result.reference_image_path
             ref_uri = thumb_data_uri(str(ref_path), (160, 120))
@@ -678,8 +682,11 @@ def render_studio_result(
                     unsafe_allow_html=True,
                 )
 
-        if st.button("Save to Tracker", key=f"save_hist_{filename}_{result.image_sha256}", width="stretch"):
-            row_id = log_prediction(
+        # Consent-gated quick save & correction
+        act_c1, act_c2 = st.columns([1.0, 1.0], gap="small")
+        if act_c1.button("Save to Tracker (consent)", key=f"save_hist_{filename}_{result.image_sha256}", width="stretch"):
+            row_id = save_consented_prediction(
+                consent_granted=True,
                 filename=filename,
                 image_sha256=result.image_sha256 or "",
                 primary_label=result.primary_label,
@@ -694,11 +701,38 @@ def render_studio_result(
                 latency_ms=result.latency.total_ms,
                 backbone_id=result.backbone_id,
             )
-            st.success(f"Logged as Tracker #{row_id}. Review or label it inside the Tracker tab.")
+            st.success(f"Saved as Tracker #{row_id}. Review inside Tracker tab.")
 
-        panels = ["OpenCLIP Zero-Shot", "ImageNet-1K"]
+        with act_c2.popover("Suggest correction", width="stretch"):
+            corr_lbl = st.text_input("Actual label", placeholder="e.g. Scarlet Macaw", key=f"corr_lbl_{filename}_{result.image_sha256}")
+            corr_note = st.text_input("Why / notes", placeholder="optional", key=f"corr_note_{filename}_{result.image_sha256}")
+            if st.button("Save correction (no auto-train)", key=f"corr_btn_{filename}_{result.image_sha256}"):
+                if corr_lbl.strip():
+                    rid = save_consented_prediction(
+                        consent_granted=True,
+                        filename=filename,
+                        image_sha256=result.image_sha256 or "",
+                        primary_label=result.primary_label,
+                        primary_confidence=result.primary_confidence,
+                        primary_source=result.primary_source,
+                        clip_top1=result.clip_top5[0].label if result.clip_top5 else None,
+                        timm_top1=result.timm_top5[0].label if result.timm_top5 else None,
+                        trained_domain=result.trained_domain,
+                        ood_distance=result.trained_ood_distance,
+                        is_ood=result.trained_is_ood,
+                        is_uncertain=result.is_uncertain,
+                        latency_ms=result.latency.total_ms,
+                        backbone_id=result.backbone_id,
+                    )
+                    if rid is not None:
+                        update_feedback(rid, feedback_status="retrain_candidate", human_label=corr_lbl, notes=corr_note)
+                        st.success(f"Saved as review candidate #{rid}.")
+                else:
+                    st.warning("Enter a label first.")
+
+        panels = ["Open-World VLM", "ImageNet-1K"]
         if result.trained_top5:
-            panels.insert(0, "Trained Model")
+            panels.insert(0, "Specialist Model")
         chosen = st.radio(
             f"Model panel {filename}",
             panels,
@@ -706,27 +740,23 @@ def render_studio_result(
             key=f"panel_{filename}_{result.backbone_id}_{result.clip_model_id}",
             label_visibility="collapsed",
         )
-        if chosen == "Trained Model" and result.trained_top5:
-            win_tag = ""
-            if trained_metrics and result.trained_domain in trained_metrics.get("domains", {}):
-                dm = trained_metrics["domains"][result.trained_domain]
-                win_tag = f" · {dm.get('winner', dm.get('model_kind', 'probe'))}"
+        if chosen == "Specialist Model" and result.trained_top5:
             warn = f'<div class="pill-warn">{esc(result.trained_warning)}</div>' if result.trained_warning else ""
             ood_txt = f"{result.trained_ood_distance:.3f}" if result.trained_ood_distance is not None else "n/a"
             st.markdown(
-                f'<div class="card"><div class="eyebrow">Calibrated {esc(result.trained_domain)}{esc(win_tag)} · OOD dist {esc(ood_txt)}</div>'
+                f'<div class="card"><div class="eyebrow">Classifier probability · {esc(result.trained_domain)} head · OOD dist {esc(ood_txt)}</div>'
                 f'{render_bars(result.trained_top5, "s-fill-probe")}{warn}</div>',
                 unsafe_allow_html=True,
             )
-        elif chosen == "OpenCLIP Zero-Shot":
+        elif chosen == "Open-World VLM":
             st.markdown(
-                f'<div class="card"><div class="eyebrow">OpenCLIP · {esc(result.clip_model_id)}</div>'
+                f'<div class="card"><div class="eyebrow">Zero-shot relative score · {esc(result.clip_model_id)}</div>'
                 f'{render_bars(result.clip_top5, "s-fill-clip")}</div>',
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
-                f'<div class="card"><div class="eyebrow">{esc(result.backbone_id)} (separate scale; omits mango)</div>'
+                f'<div class="card"><div class="eyebrow">ImageNet-1K softmax · {esc(result.backbone_id)}</div>'
                 f'{render_bars(result.timm_top5, "s-fill-timm")}</div>',
                 unsafe_allow_html=True,
             )
@@ -746,7 +776,6 @@ def render_studio_result(
             lq, lans, lbadge = inline_map[img_key]
             st.markdown(f"**{lq}** · `{lbadge}`\n\n{lans}")
 
-    # Full-width uniform 5-card Nearest Training Neighbors strip (zero ragged edges!)
     if result.neighbors:
         st.markdown(
             '<div class="section-hd"><h4>Nearest Training Examples</h4>'
@@ -761,17 +790,42 @@ def render_studio_result(
                 f'<article class="media-card">{img_tag}'
                 f'<div class="media-body">'
                 f'<div class="media-metric" style="font-size:1.15rem;">{nb.similarity:.3f}</div>'
-                f'<div class="media-title">{esc(nb.label)}</div>'
+                f'<div class="media-title">{esc(nb.label.replace("_", " "))}</div>'
                 f'<div class="media-meta">{esc(nb.domain)} · {esc(nb.source)}</div>'
                 f"</div></article>"
             )
         st.markdown(f'<div class="grid-5">{"".join(n_cards)}</div>', unsafe_allow_html=True)
 
-    with st.expander(f"Diagnostic JSON report — {filename}"):
+    # Collapsed technical details expander by default (progressive disclosure)
+    with st.expander("Technical details (models, score scales, summary & JSON)"):
+        st.markdown("**Copyable summary**")
+        summary_txt = result.copyable_summary or build_copyable_summary(result.to_json_dict())
+        st.code(summary_txt, language="text")
+
+        td1, td2 = st.columns(2, gap="medium")
+        with td1:
+            st.markdown(
+                f"- **Device:** `{result.device}`\n"
+                f"- **Open-World Model:** `{result.clip_model_id}` (entropy `{result.clip_entropy_norm:.3f}`)\n"
+                f"- **Attribution Backbone:** `{result.backbone_id}` (entropy `{result.timm_entropy_norm:.3f}`)\n"
+                f"- **Grad-CAM Method / Target:** `{result.cam_method}` → `{cam_tgt}`\n"
+                f"- **Detector Available:** `{result.detector_available}`\n"
+                f"- **SHA-256:** `{(result.image_sha256 or '')[:16]}…`"
+            )
+        with td2:
+            if result.score_type_note:
+                st.markdown("**Why scores are kept on separate scales:**")
+                for k, v in result.score_type_note.items():
+                    st.markdown(f"- `{k}`: {v}")
+        if result.branch_top3:
+            st.markdown(
+                "**Top coarse branches:** "
+                + ", ".join(f"`{b['canonical_name']}` ({b['relative_score']*100:.1f}% rel, cos {b['cosine_similarity']:.3f})" for b in result.branch_top3)
+            )
         payload = json.dumps(result.to_json_dict(), indent=2)
         st.code(payload, language="json")
         st.download_button(
-            "Download JSON report",
+            "Download full JSON report",
             data=payload,
             file_name=f"{Path(filename).stem}_report.json",
             mime="application/json",
@@ -779,189 +833,164 @@ def render_studio_result(
         )
 
 
-def render_tracker_tab() -> None:
-    """First-class live prediction tracking, review queue, and feedback dashboard."""
-    summary = get_tracking_summary()
-    agr = f"{summary['agreement_rate'] * 100:.1f}%" if summary["agreement_rate"] is not None else "—"
-    avg_lat = f"{summary['avg_latency_ms']:.0f} ms" if summary["avg_latency_ms"] is not None else "—"
-
+def render_explore_tab(tax: Taxonomy, trained_metrics: Optional[dict]) -> Optional[Tuple[str, str]]:
+    """Searchable hierarchical taxonomy browser + Spot the Class quiz."""
+    counts = tax.status_counts()
     st.markdown(
         '<div class="grid-5">'
-        f'<div class="kpi"><div class="kpi-k">Total Tracked</div><div class="kpi-v">{summary["total_logged"]}</div><div class="kpi-sub">Saved in SQLite</div></div>'
-        f'<div class="kpi"><div class="kpi-k">Reviewed</div><div class="kpi-v">{summary["reviewed_count"]}</div><div class="kpi-sub">{summary["status_counts"]["unreviewed"]} pending</div></div>'
-        f'<div class="kpi"><div class="kpi-k">Human Agreement</div><div class="kpi-v">{esc(agr)}</div><div class="kpi-sub">Accepted / decided</div></div>'
-        f'<div class="kpi"><div class="kpi-k">OOD / Uncertain</div><div class="kpi-v">{summary["ood_count"]} / {summary["uncertain_count"]}</div><div class="kpi-sub">Flagged runs</div></div>'
-        f'<div class="kpi"><div class="kpi-k">Retrain Queue</div><div class="kpi-v">{summary["retrain_count"]}</div><div class="kpi-sub">Avg latency {esc(avg_lat)}</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Total Concepts</div><div class="kpi-v">{len(tax.nodes)}</div><div class="kpi-sub">6 domains</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Trained</div><div class="kpi-v">{counts.get("TRAINED", 0)}</div><div class="kpi-sub">Specialist heads</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Zero-Shot</div><div class="kpi-v">{counts.get("ZERO-SHOT", 0)}</div><div class="kpi-sub">Open-vocabulary</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Experimental</div><div class="kpi-v">{counts.get("EXPERIMENTAL", 0)}</div><div class="kpi-sub">Verify carefully</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Not Supported</div><div class="kpi-v">{counts.get("NOT_YET_SUPPORTED", 0)}</div><div class="kpi-sub">Documented gaps</div></div>'
         "</div>",
         unsafe_allow_html=True,
     )
 
-    if summary["total_logged"] == 0:
-        st.markdown(
-            '<div class="card">'
-            '<div class="eyebrow">No tracked runs yet</div>'
-            "<p style='margin:0.2rem 0 0 0;color:#64748B;font-size:0.9rem;'>"
-            "Analyze an image in <strong>Studio</strong> and click <strong>Save to Tracker</strong> "
-            "(or enable <strong>Auto-log runs to Tracker</strong> in the sidebar), or run a batch in the <strong>Batch</strong> tab. "
-            "Every prediction is stored locally in <code>data/history.sqlite3</code> (gitignored) — corrections are never auto-ingested into training.</p></div>",
-            unsafe_allow_html=True,
-        )
-        return
+    f1, f2, f3 = st.columns([1.8, 1.0, 1.0], gap="small")
+    q = f1.text_input("Search species, fruits, plants, diseases, defects, or objects", placeholder="parrot, blight, hibiscus, mango…", key="exp_q")
+    dom_filter = f2.selectbox(
+        "Domain",
+        ["all"] + sorted(tax.domain_meta.keys()),
+        format_func=lambda k: "All domains" if k == "all" else tax.domain_meta[k]["title"],
+        key="exp_dom",
+    )
+    st_filter = f3.selectbox(
+        "Support status",
+        ["all", "TRAINED", "ZERO-SHOT", "EXPERIMENTAL", "NOT_YET_SUPPORTED"],
+        format_func=lambda k: "All statuses" if k == "all" else k.replace("_", " "),
+        key="exp_stat",
+    )
 
-    c_l, c_r = st.columns([1.2, 1.0], gap="medium")
-    with c_l:
-        st.markdown(render_status_bar_svg(summary["status_counts"], summary["total_logged"]), unsafe_allow_html=True)
-    with c_r:
-        st.markdown(render_bar_svg(summary["domain_counts"], "Tracked Runs by Domain"), unsafe_allow_html=True)
+    hits = tax.search(query=q, domain=dom_filter, status=st_filter)
+    st.caption(f"Showing {min(len(hits), 60)} of {len(hits)} matching taxonomy concepts.")
+    if not hits:
+        st.info("No taxonomy concepts match your search. Try a broader term or reset filters.")
+    else:
+        cards = []
+        for n in hits[:60]:
+            prev = resolve_preview_image(n, PROJECT_ROOT)
+            img_html = f'<img src="{thumb_data_uri(str(prev), (320, 200))}" alt="{esc(n.canonical_name)}">' if prev else ""
+            sci_html = f'<div class="taxon-sci">{esc(n.scientific_name)}</div>' if n.scientific_name else ""
+            syn_txt = f" · Also: {', '.join(n.synonyms[:3])}" if n.synonyms else ""
+            meth_txt = ", ".join(n.recognition_methods) if n.recognition_methods else "none yet"
+            cards.append(
+                f'<article class="taxon-card">{img_html}'
+                f'<div class="taxon-head"><div class="taxon-title">{esc(n.canonical_name)}</div>'
+                f'<span class="badge-xs badge-{esc(n.support_status)}">{esc(n.support_status.replace("_", " "))}</span></div>'
+                f"{sci_html}"
+                f'<div style="font-size:0.72rem;color:#64748B;">{esc(tax.lineage_text(n.id))}</div>'
+                f'<p class="taxon-desc">{esc(n.description)}{esc(syn_txt)}</p>'
+                f'<div class="taxon-meta">Methods: <code>{esc(meth_txt)}</code></div>'
+                f"</article>"
+            )
+        st.markdown(f'<div class="taxon-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
 
-    # Recent activity feed
-    st.markdown('<div class="section-hd"><h4>Recent Activity</h4><span>Latest 8 inspections</span></div>', unsafe_allow_html=True)
-    act_rows = []
-    for r in summary["recent"]:
-        st_name = str(r["feedback_status"])
-        pill_cls = "pill-ok" if st_name == "accepted" else ("pill-warn" if st_name in ("retrain_candidate", "unreviewed") else ("pill-bad" if st_name == "rejected" else "pill-info"))
-        act_rows.append(
-            f'<div class="activity-row">'
-            f'<div><strong>#{r["id"]} · {esc(r["filename"])}</strong><br/><span style="color:#64748B;font-size:0.78rem;">{esc(r["primary_label"])} ({r["primary_confidence"]*100:.1f}%) · {esc(str(r["created_at"])[:16].replace("T"," "))} UTC</span></div>'
-            f'<span style="color:#334155;font-size:0.8rem;">{esc(r["human_label"] or "—")}</span>'
-            f'<span class="{pill_cls}" style="margin:0;">{esc(st_name)}</span>'
-            f"</div>"
-        )
-    st.markdown(f'<div class="card"><div class="activity-list">{"".join(act_rows)}</div></div>', unsafe_allow_html=True)
-
-    # Search, filter, review & export
-    f1, f2 = st.columns([2.0, 1.0], gap="small")
-    search = f1.text_input("Search filename, predicted label, or correction", placeholder="mango, pothole…")
-    status_filter = f2.selectbox("Filter status", ["all", "unreviewed", "accepted", "corrected", "rejected", "retrain_candidate"])
-    hist_rows = list_predictions(search=search, status_filter=status_filter)
-
-    if hist_rows:
-        h_html = "".join(
-            f"<tr><td>#{r['id']}</td><td>{esc(r['filename'])}</td>"
-            f"<td><strong>{esc(r['primary_label'])}</strong> ({r['primary_confidence'] * 100:.1f}%)</td>"
-            f"<td>{esc(r['human_label'] or '—')}</td>"
-            f"<td><code>{esc(r['feedback_status'])}</code></td>"
-            f"<td class='num'>{esc(str(r['created_at'])[:16].replace('T', ' '))}</td></tr>"
-            for r in hist_rows
-        )
-        st.markdown(
-            f'<div tabindex="0" role="region" aria-label="Tracked predictions table" class="table-wrap">'
-            f'<div class="tbl-title">Filtered Log ({len(hist_rows)} rows)</div>'
-            f'<table class="ap-table"><thead><tr><th>ID</th><th>File</th><th>Model Verdict</th><th>Human Label</th><th>Status</th><th class="num">UTC</th></tr></thead>'
-            f"<tbody>{h_html}</tbody></table></div>",
-            unsafe_allow_html=True,
-        )
-        dl1, dl2 = st.columns(2, gap="small")
-        dl1.download_button("Export CSV", export_history_csv(hist_rows), "fieldlens_tracker.csv", "text/csv", width="stretch")
-        dl2.download_button("Export JSON", json.dumps(hist_rows, indent=2), "fieldlens_tracker.json", "application/json", width="stretch")
-
-        st.markdown('<div class="section-hd"><h4>Review or Correct Record</h4><span>Never auto-ingested into training</span></div>', unsafe_allow_html=True)
-        pick_id = st.selectbox("Record ID", [int(r["id"]) for r in hist_rows])
-        sel = next(r for r in hist_rows if int(r["id"]) == pick_id)
-        rc1, rc2, rc3 = st.columns(3, gap="small")
-        statuses = ["unreviewed", "accepted", "corrected", "rejected", "retrain_candidate"]
-        new_status = rc1.selectbox("Status", statuses, index=statuses.index(str(sel["feedback_status"])))
-        new_label = rc2.text_input("Human-corrected label", value=str(sel["human_label"] or ""))
-        new_notes = rc3.text_input("Notes", value=str(sel["notes"] or ""))
-        b1, b2 = st.columns(2, gap="small")
-        if b1.button("Save review", width="stretch"):
-            update_feedback(pick_id, feedback_status=new_status, human_label=new_label, notes=new_notes)
-            st.success(f"Updated record #{pick_id}.")
-            st.rerun()
-        if b2.button("Delete record", width="stretch"):
-            delete_prediction(pick_id)
-            st.rerun()
+    st.markdown("---")
+    return render_mystery_quiz(trained_metrics)
 
 
 def render_dataset_tab(quality: Optional[dict]) -> None:
-    if not quality:
-        st.warning("`data/dataset_quality_report.json` not found. Run `.venv/bin/python scripts/audit_dataset.py`.")
-        return
-
-    tot = quality["totals"]
-    num_classes = sum(d["num_classes"] for d in quality["domains"].values())
+    records = cached_manifest_records()
+    summary = summarize_dataset(records, quality)
+    tot_imgs = summary["total_images"]
     st.markdown(
         '<div class="grid-5">'
-        f'<div class="kpi"><div class="kpi-k">Images</div><div class="kpi-v">{tot["manifest_images"]:,}</div><div class="kpi-sub">Manifest verified</div></div>'
-        f'<div class="kpi"><div class="kpi-k">Classes</div><div class="kpi-v">{num_classes}</div><div class="kpi-sub">4 domains</div></div>'
-        f'<div class="kpi"><div class="kpi-k">Corrupt</div><div class="kpi-v">{tot["corrupted_or_missing"]}</div><div class="kpi-sub">Full PIL decode</div></div>'
-        f'<div class="kpi"><div class="kpi-k">Near-Dup Leaks</div><div class="kpi-v">{tot["near_dup_cross_split"]}</div><div class="kpi-sub">Cross-split dHash≤2</div></div>'
-        f'<div class="kpi"><div class="kpi-k">Under 128px</div><div class="kpi-v">{tot["small_images_under_128px"]}</div><div class="kpi-sub">1,503 Fruits-360 + 17</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Images</div><div class="kpi-v">{tot_imgs:,}</div><div class="kpi-sub">Manifest verified</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Trained Classes</div><div class="kpi-v">{summary["verified_classes"]}</div><div class="kpi-sub">4 domains</div></div>'
+        f'<div class="kpi"><div class="kpi-k">PlantVillage Sub-Labels</div><div class="kpi-v">{summary["plantvillage_sublabel_count"]}</div><div class="kpi-sub">Verified from filenames</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Corrupt</div><div class="kpi-v">{summary["corrupted_or_missing"]}</div><div class="kpi-sub">Full PIL decode</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Near-Dup Leaks</div><div class="kpi-v">{(quality or {}).get("totals", {}).get("near_dup_cross_split", 0)}</div><div class="kpi-sub">Cross-split dHash≤2</div></div>'
         "</div>",
         unsafe_allow_html=True,
     )
 
-    if tot["near_dup_cross_split"] > 0:
+    if summary["plantvillage_missing_from_train"]:
         st.markdown(
-            f'<div class="note-banner"><strong>Perceptual Leakage Alert:</strong> '
-            f'64-bit dHash (≤2 bits, RGB MAD ≤2.0) detected <strong>{tot["near_dup_cross_split"]} cross-split near-duplicate pairs</strong> '
-            f'and <strong>{tot["near_dup_same_split"]} same-split pairs</strong> (0 cross-class, 0 exact SHA-256 duplicates).</div>',
+            f'<div class="note-banner"><strong>Split Gap Detected (Crops):</strong> '
+            f'{len(summary["plantvillage_missing_from_train"])} PlantVillage sub-labels have 0 images in <code>train</code> '
+            f'(e.g. {esc(", ".join(summary["plantvillage_missing_from_train"][:4]))}). '
+            f'Roads missing from <code>test</code>: {esc(", ".join(summary["roads_missing_from_test"])) or "none"}.</div>',
             unsafe_allow_html=True,
         )
 
-    pick_dom = st.selectbox("Inspect domain", list(quality["domains"].keys()), index=0, key="de_dom")
-    ds = quality["domains"][pick_dom]
-    c1, c2 = st.columns([1.05, 0.95], gap="medium")
+    # Interactive manifest filter & preview
+    st.markdown('<div class="section-hd"><h4>Explore Verified Manifest</h4><span>Filter across all 10,499 tracked images</span></div>', unsafe_allow_html=True)
+    dmap = domain_label_map(records)
+    fc1, fc2, fc3, fc4, fc5 = st.columns([1.0, 1.0, 0.9, 1.0, 1.3], gap="small")
+    f_dom = fc1.selectbox("Domain", ["all"] + sorted(dmap.keys()), key="ds_f_dom")
+    lbl_opts = ["all"] + (dmap[f_dom] if f_dom != "all" else sorted({x for v in dmap.values() for x in v}))
+    f_lbl = fc2.selectbox("Class", lbl_opts, key="ds_f_lbl")
+    f_split = fc3.selectbox("Split", ["all", "train", "validation", "test"], key="ds_f_split")
+    f_lic = fc4.selectbox("Licence", ["all", "verified", "unverified"], key="ds_f_lic")
+    f_q = fc5.text_input("Search filename / species / country", placeholder="Apple, Norway, Tomato…", key="ds_f_q")
+
+    matched = filter_records(records, domain=f_dom, label=f_lbl, split=f_split, licence_mode=f_lic, search=f_q, limit=50)
+    if matched:
+        rows_html = "".join(
+            f"<tr><td>{esc(r.domain)}</td><td><strong>{esc(r.label.replace('_', ' '))}</strong></td>"
+            f"<td>{esc(r.sub_label or r.species_or_source)}</td><td><code>{esc(r.split)}</code></td>"
+            f"<td class='num'>{r.width}×{r.height}</td>"
+            f"<td>{'Verified' if 'UNVERIFIED' not in r.licence.upper() else 'Review'}</td></tr>"
+            for r in matched[:25]
+        )
+        st.markdown(
+            f'<div tabindex="0" role="region" aria-label="Filtered manifest preview" class="table-wrap">'
+            f'<div class="tbl-title">Showing {min(25, len(matched))} of {len(matched)}+ matched rows</div>'
+            f'<table class="ap-table"><thead><tr><th>Domain</th><th>Class</th><th>Sub-label / Source</th><th>Split</th><th class="num">Size</th><th>Licence</th></tr></thead>'
+            f"<tbody>{rows_html}</tbody></table></div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.info("No manifest records match those filters.")
+
+    # Verifiable PlantVillage 38 sub-labels & Roads/Fruits breakdowns
+    c1, c2 = st.columns([1.2, 0.8], gap="medium")
     with c1:
-        st.markdown(render_bar_svg(ds["class_counts"], f"Class Counts · {pick_dom.title()} ({ds['imbalance_ratio']}×)"), unsafe_allow_html=True)
+        pv_rows = "".join(
+            f"<tr><td>{esc(item['sub_label'])}</td><td class='num'>{item['count']}</td>"
+            f"<td><span class='badge-xs {'badge-TRAINED' if item['in_train'] else 'badge-EXPERIMENTAL'}'>{'In train' if item['in_train'] else 'Missing in train'}</span></td></tr>"
+            for item in summary["plantvillage_sublabels"]
+        )
+        st.markdown(
+            f'<div tabindex="0" role="region" aria-label="PlantVillage sub-labels" class="table-wrap" style="max-height:360px;overflow-y:auto;">'
+            f'<div class="tbl-title">Verifiable PlantVillage Sub-Labels ({summary["plantvillage_sublabel_count"]})</div>'
+            f'<table class="ap-table"><thead><tr><th>Species · Condition</th><th class="num">Images</th><th>Train Coverage</th></tr></thead>'
+            f"<tbody>{pv_rows}</tbody></table></div>",
+            unsafe_allow_html=True,
+        )
     with c2:
-        ws, hs, kb = ds["width_stats"], ds["height_stats"], ds["file_kb_stats"]
+        st.markdown(render_bar_svg(summary["roads_sources"], "Roads Country / Source Breakdown"), unsafe_allow_html=True)
         st.markdown(
-            f'<div tabindex="0" role="region" aria-label="Resolution stats" class="table-wrap" style="height:100%;margin-bottom:0;">'
-            f'<div class="tbl-title">Dimensions &amp; Size · {esc(pick_dom)}</div>'
-            f'<table class="ap-table"><thead><tr><th>Metric</th><th class="num">Min</th><th class="num">P50</th><th class="num">P95</th><th class="num">Max</th></tr></thead><tbody>'
-            f'<tr><td>Width (px)</td><td class="num">{ws["min"]:.0f}</td><td class="num">{ws["p50"]:.0f}</td><td class="num">{ws["p95"]:.0f}</td><td class="num">{ws["max"]:.0f}</td></tr>'
-            f'<tr><td>Height (px)</td><td class="num">{hs["min"]:.0f}</td><td class="num">{hs["p50"]:.0f}</td><td class="num">{hs["p95"]:.0f}</td><td class="num">{hs["max"]:.0f}</td></tr>'
-            f'<tr><td>File (KB)</td><td class="num">{kb["min"]:.1f}</td><td class="num">{kb["p50"]:.1f}</td><td class="num">{kb["p95"]:.1f}</td><td class="num">{kb["max"]:.1f}</td></tr>'
-            f"</tbody></table></div>",
+            '<div class="card">'
+            '<div class="eyebrow">Fruits Resolution Split</div>'
+            f'<div style="font-size:0.9rem;color:#0F172A;"><strong>{summary["fruits_100x100"]:,}</strong> images at <code>100×100</code> cut-outs (Fruits-360) · '
+            f'<strong>{summary["fruits_non_100x100"]:,}</strong> non-100×100 photos (unverified licence)</div></div>',
             unsafe_allow_html=True,
         )
 
-    ct_map = {
-        "roads": ("Roads Country × Class", quality["shortcuts_crosstabs"]["roads_country_by_class"]),
-        "crops": ("Crops Species × Class", quality["shortcuts_crosstabs"]["crops_species_by_class"]),
-        "animals": ("Animals Class × Origin Prefix", quality["shortcuts_crosstabs"]["animals_class_by_origin"]),
-        "fruits": ("Fruits Class × Resolution Bucket", quality["shortcuts_crosstabs"]["fruits_class_by_size"]),
-    }
-    if pick_dom in ct_map:
-        ct_title, ct_data = ct_map[pick_dom]
-        all_cols = sorted({k for v in ct_data.values() for k in v.keys()})
-        hdr = "".join(f"<th class='num'>{esc(col)}</th>" for col in all_cols)
-        body = "".join(
-            f"<tr><td>{esc(rk)}</td>" + "".join(f"<td class='num'>{rv.get(col, 0)}</td>" for col in all_cols) + "</tr>"
-            for rk, rv in ct_data.items()
-        )
-        st.markdown(
-            f'<div tabindex="0" role="region" aria-label="{esc(ct_title)}" class="table-wrap">'
-            f'<div class="tbl-title">{esc(ct_title)}</div>'
-            f'<table class="ap-table"><thead><tr><th>Group</th>{hdr}</tr></thead><tbody>{body}</tbody></table></div>',
-            unsafe_allow_html=True,
-        )
-
-    # Equal-height Reference Class Gallery inside ONE CSS Grid
-    st.markdown('<div class="section-hd"><h4>Reference Class Gallery</h4><span>Uniform 4:3 crops across committed class previews</span></div>', unsafe_allow_html=True)
-    gal_dom = st.selectbox("Filter domain", ["All"] + sorted(quality["domains"].keys()), index=0, key="gal_dom")
-    ref_files = sorted((PROJECT_ROOT / "samples" / "classes").rglob("*.jpg"))
-    if gal_dom != "All":
-        ref_files = [p for p in ref_files if p.parent.name == gal_dom]
-    g_cards = []
-    for p in ref_files:
-        uri = thumb_data_uri(str(p), (360, 270))
-        g_cards.append(
-            f'<article class="media-card"><img src="{uri}" alt="{esc(p.stem)}">'
-            f'<div class="media-body"><div class="media-title">{esc(p.stem.replace("_"," "))}</div>'
-            f'<div class="media-meta">{esc(p.parent.name)}</div></div></article>'
-        )
+    # Real local class gallery
+    st.markdown('<div class="section-hd"><h4>Real Sample Gallery</h4><span>From local samples/ and dataset/raw/ when available</span></div>', unsafe_allow_html=True)
+    gc1, gc2 = st.columns([1.0, 1.0], gap="small")
+    g_dom = gc1.selectbox("Gallery domain", sorted(dmap.keys()), key="gal_dom_sel")
+    g_lbl = gc2.selectbox("Gallery class", dmap[g_dom], key="gal_lbl_sel")
+    g_paths = get_class_gallery_paths(records, g_dom, g_lbl, max_items=5, project_root=PROJECT_ROOT)
+    g_cards = [
+        f'<article class="media-card"><img src="{thumb_data_uri(str(p), (340, 255))}" alt="{esc(g_lbl)}">'
+        f'<div class="media-body"><div class="media-title">{esc(g_lbl.replace("_", " "))}</div>'
+        f'<div class="media-meta">{esc(p.name[:28])}</div></div></article>'
+        for p in g_paths
+    ]
     st.markdown(f'<div class="grid-5">{"".join(g_cards)}</div>', unsafe_allow_html=True)
 
-    with st.expander("Licences, Sample Provenance & Contact Sheet"):
+    with st.expander("Licences, Quality Stats & Contact Sheet"):
         lic_rows = "".join(
-            f"<tr><td>{esc(lic)}</td><td class='num'>{cnt:,}</td></tr>"
-            for lic, cnt in sorted(quality["licences"].items(), key=lambda kv: -kv[1])
+            f"<tr><td>{esc(it['domain'])}</td><td>{esc(it['licence'])}</td><td class='num'>{it['count']:,}</td></tr>"
+            for it in summary["licence_detail"]
         )
         st.markdown(
-            f'<div class="table-wrap"><div class="tbl-title">Licences</div>'
-            f'<table class="ap-table"><thead><tr><th>Status</th><th class="num">Images</th></tr></thead><tbody>{lic_rows}</tbody></table></div>',
+            f'<div class="table-wrap"><div class="tbl-title">Licence Audit</div>'
+            f'<table class="ap-table"><thead><tr><th>Domain</th><th>Licence Status</th><th class="num">Images</th></tr></thead><tbody>{lic_rows}</tbody></table></div>',
             unsafe_allow_html=True,
         )
         if CONTACT_SHEET_IMG.exists():
@@ -975,110 +1004,185 @@ def render_models_tab(
     shortcut_metrics: Optional[dict],
     cnn_benchmark: Optional[dict],
 ) -> None:
-    total_imgs = f"{manifest_summary['total_images']:,}" if manifest_summary else "—"
-    if trained_metrics:
-        d = trained_metrics["domains"]
-        r = trained_metrics.get("router", {})
+    det_rep = probe_detector_availability()
+    det_badge = f"Ready ({det_rep.backend})" if det_rep.available else "Unavailable offline"
+    det_cls = "badge-TRAINED" if det_rep.available else "badge-NOT_YET_SUPPORTED"
+    st.markdown(
+        '<div class="role-grid">'
+        '<div class="role-card"><div class="eyebrow">01 · Specialist</div>'
+        '<div class="taxon-title">Calibrated Probes (19 classes)</div>'
+        '<span class="badge-xs badge-TRAINED" style="margin:0.35rem 0;">Active · .npz</span>'
+        '<p class="taxon-desc">Temperature-scaled linear/MLP heads over Animals, Fruits, Crops, and Roads using ViT-B-32 + ConvNeXt features.</p></div>'
+        '<div class="role-card"><div class="eyebrow">02 · Open-World</div>'
+        '<div class="taxon-title">SigLIP / OpenCLIP VLM</div>'
+        '<span class="badge-xs badge-ZERO-SHOT" style="margin:0.35rem 0;">Active · 267 nodes</span>'
+        '<p class="taxon-desc">Two-stage hierarchical zero-shot router with cached text prototypes across all 6 domains and custom prompts.</p></div>'
+        '<div class="role-card"><div class="eyebrow">03 · Attribution</div>'
+        '<div class="taxon-title">Grad-CAM / Grad-CAM++</div>'
+        '<span class="badge-xs badge-ZERO-SHOT" style="margin:0.35rem 0;">Active · timm</span>'
+        '<p class="taxon-desc">Visualizes ConvNeXt/EfficientNetV2 activation maps — indicates attention regions, never proof of causality.</p></div>'
+        '<div class="role-card"><div class="eyebrow">04 · Multi-Object</div>'
+        '<div class="taxon-title">Local Detector Hook</div>'
+        f'<span class="badge-xs {det_cls}" style="margin:0.35rem 0;">{esc(det_badge)}</span>'
+        '<p class="taxon-desc">Optional YOLO / torchvision adapter. Never fabricates bounding boxes when local weights are absent.</p></div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    domains_data = (trained_metrics or {}).get("domains", {})
+    if domains_data:
         st.markdown(
-            '<div class="grid-5">'
-            f'<div class="kpi"><div class="kpi-k">Dataset</div><div class="kpi-v">{esc(total_imgs)}</div><div class="kpi-sub">Manifest SHA</div></div>'
-            f'<div class="kpi"><div class="kpi-k">Router</div><div class="kpi-v">{r.get("test_accuracy", 0) * 100:.1f}%</div><div class="kpi-sub">clip_linear</div></div>'
-            f'<div class="kpi"><div class="kpi-k">Animals</div><div class="kpi-v">{d["animals"]["test_accuracy"] * 100:.1f}%</div><div class="kpi-sub">fusion_linear</div></div>'
-            f'<div class="kpi"><div class="kpi-k">Fruits</div><div class="kpi-v">{d["fruits"]["test_accuracy"] * 100:.1f}%</div><div class="kpi-sub">clip_linear</div></div>'
-            f'<div class="kpi"><div class="kpi-k">Roads</div><div class="kpi-v">{d["roads"]["test_accuracy"] * 100:.1f}%</div><div class="kpi-sub">fusion_mlp</div></div>'
-            "</div>",
+            '<div class="section-hd"><h4>Confidence Gate Simulator</h4>'
+            "<span>Test how abstaining on low-confidence predictions trades coverage for accuracy</span></div>",
             unsafe_allow_html=True,
         )
-
-        rows_html = []
-        for dom, stats in d.items():
-            sb = stats.get("shortcut_baselines", {})
-            best_sc = max(sb.get("metadata_only", 0.0), sb.get("image_size_only", 0.0), sb.get("mean_rgb_only", 0.0))
-            ci = stats["test_accuracy_ci95"]
-            winner = stats.get("winner", stats.get("model_kind", "linear"))
-            rows_html.append(
-                f"<tr><td><strong>{esc(dom.title())}</strong></td><td><code>{esc(winner)}</code></td>"
-                f"<td class='num'>{stats['test_accuracy'] * 100:.1f}% ({ci[0] * 100:.1f}–{ci[1] * 100:.1f}%)</td>"
-                f"<td class='num'>{stats['test_macro_f1'] * 100:.1f}%</td>"
-                f"<td class='num'>{stats['ece_raw']:.4f} → {stats['ece_calibrated']:.4f}</td>"
-                f"<td class='num'>{best_sc * 100:.1f}%</td></tr>"
-            )
-        st.markdown(
-            f'<div tabindex="0" role="region" aria-label="Winning models" class="table-wrap">'
-            f'<div class="tbl-title">Winning Trained Models vs Best Shortcut Baseline</div>'
-            f'<table class="ap-table"><thead><tr><th>Domain</th><th>Winner</th><th class="num">Test Acc (95% CI)</th>'
-            f'<th class="num">Macro F1</th><th class="num">ECE (Raw → Cal)</th><th class="num">Best Shortcut</th></tr></thead>'
-            f"<tbody>{''.join(rows_html)}</tbody></table></div>",
-            unsafe_allow_html=True,
+        pick_key = st.radio(
+            "Simulate domain",
+            ["animals", "fruits", "crops", "roads"],
+            format_func=lambda k: f"{k.title()} ({len(domains_data.get(k, {}).get('classes', []))})",
+            horizontal=True,
+            key="models_sim_dom",
+            label_visibility="collapsed",
         )
-
-    if comparison_metrics:
-        pick_dom = st.selectbox("Drill into domain", list(comparison_metrics["domains"].keys()), index=0, key="mi_dom")
-        winner_key = trained_metrics["domains"][pick_dom].get("winner") if trained_metrics else None
-        c_rows = []
-        for mname, mv in comparison_metrics["domains"][pick_dom].items():
-            cls = " class='winner-row'" if mname == winner_key else ""
-            star = " ★" if mname == winner_key else ""
-            c_rows.append(
-                f"<tr{cls}><td><code>{esc(mname)}</code>{star}</td>"
-                f"<td><span class='inline-bar-bg'><span class='inline-bar-fg' style='width:{mv['test_accuracy'] * 100:.1f}%'></span></span>{mv['test_accuracy'] * 100:.1f}%</td>"
-                f"<td class='num'>{mv['val_macro_f1'] * 100:.1f}%</td><td class='num'>{mv['test_macro_f1'] * 100:.1f}%</td>"
-                f"<td class='num'>{mv['ece_calibrated']:.4f}</td><td class='num'>{mv.get('brier', 0):.4f}</td></tr>"
-            )
-        st.markdown(
-            f'<div tabindex="0" role="region" aria-label="CLIP and ConvNeXt comparison" class="table-wrap">'
-            f'<div class="tbl-title">CLIP / ConvNeXt / Fusion Candidates · {esc(pick_dom)}</div>'
-            f'<table class="ap-table"><thead><tr><th>Candidate</th><th>Test Acc</th><th class="num">Val F1</th><th class="num">Test F1</th><th class="num">ECE</th><th class="num">Brier</th></tr></thead>'
-            f"<tbody>{''.join(c_rows)}</tbody></table></div>",
-            unsafe_allow_html=True,
-        )
-
-        if cnn_benchmark and pick_dom in cnn_benchmark.get("domains", {}):
-            b_rows = []
-            for bv in cnn_benchmark["domains"][pick_dom].values():
-                auc = f"{bv['roc_auc']:.4f}" if bv.get("roc_auc") is not None else "n/a"
-                b_rows.append(
-                    f"<tr><td><strong>{esc(bv['label'])}</strong><br/><span style='color:#64748B;font-size:0.74rem;'>{bv['params']/1e6:.1f}M · {bv['fp32_size_mb']:.1f} MB</span></td>"
-                    f"<td><span class='inline-bar-bg'><span class='inline-bar-fg' style='width:{bv['test_accuracy'] * 100:.1f}%'></span></span>{bv['test_accuracy'] * 100:.1f}%</td>"
-                    f"<td class='num'>{bv['test_macro_f1'] * 100:.1f}%</td><td class='num'>{bv['weighted_f1'] * 100:.1f}%</td>"
-                    f"<td class='num'>{esc(auc)}</td><td class='num'>{bv['ece_calibrated']:.4f}</td>"
-                    f"<td class='num'>{bv['device_latency_ms']:.1f} / {bv['cpu_latency_ms']:.1f} ms</td></tr>"
-                )
+        dm = domains_data.get(pick_key, {})
+        left_col, right_col = st.columns([1.15, 1.0], gap="large")
+        with left_col:
+            sb = dm.get("shortcut_baselines", {})
+            best_sb_lbl, best_sb_val = "Chance", float(sb.get("chance", 0.0))
+            for sk, sl in [("metadata_only", "Metadata"), ("image_size_only", "Image size"), ("mean_rgb_only", "Mean RGB")]:
+                val = float(sb.get(sk, 0.0))
+                if val > best_sb_val:
+                    best_sb_lbl, best_sb_val = sl, val
+            model_acc = float(dm.get("test_accuracy", 0.0))
             st.markdown(
-                f'<div tabindex="0" role="region" aria-label="5-CNN benchmark" class="table-wrap">'
-                f'<div class="tbl-title">5-CNN Transfer Benchmark (PyTorch/timm frozen · {esc(pick_dom)})</div>'
-                f'<table class="ap-table"><thead><tr><th>Backbone</th><th>Test Acc</th><th class="num">Macro F1</th><th class="num">Wtd F1</th><th class="num">ROC-AUC</th><th class="num">ECE</th><th class="num">MPS / CPU</th></tr></thead>'
-                f"<tbody>{''.join(b_rows)}</tbody></table></div>",
+                '<div class="card">'
+                f'<div class="eyebrow">{esc(pick_key.title())} · Model vs Strongest Shortcut Baseline</div>'
+                '<div class="vs-row">'
+                f'<span class="vs-label">{esc(dm.get("winner", "Model"))}</span>'
+                f'<div class="vs-track"><div class="vs-fill-model" style="width:{model_acc * 100:.1f}%"></div></div>'
+                f'<span class="vs-pct">{model_acc * 100:.1f}%</span></div>'
+                '<div class="vs-row">'
+                f'<span class="vs-label">{esc(best_sb_lbl)}</span>'
+                f'<div class="vs-track"><div class="vs-fill-short" style="width:{best_sb_val * 100:.1f}%"></div></div>'
+                f'<span class="vs-pct">{best_sb_val * 100:.1f}%</span></div>'
+                "</div>",
                 unsafe_allow_html=True,
             )
-
-        if trained_metrics and pick_dom in trained_metrics["domains"]:
-            dm = trained_metrics["domains"][pick_dom]
-            s1, s2 = st.columns(2, gap="medium")
-            with s1:
-                st.markdown(render_reliability_svg(dm.get("reliability_bins", []), f"Reliability Diagram · {pick_dom}"), unsafe_allow_html=True)
-            with s2:
-                st.markdown(render_risk_coverage_svg(dm.get("risk_coverage", []), f"Risk-Coverage · {pick_dom}"), unsafe_allow_html=True)
-
-            classes = dm.get("classes", [])
-            cm = dm.get("confusion_matrix", [])
-            if classes and cm:
-                row_max = max(1, max(max(row) for row in cm))
-                hdr = "".join(f"<th class='cm-cell'>{esc(c.replace('_', ' '))}</th>" for c in classes)
-                b_rows = "".join(
-                    f"<tr><th scope='row'>{esc(classes[ri].replace('_', ' '))}</th>"
-                    + "".join(f"<td class='cm-cell' style='background:rgba(37,99,235,{0.06 + 0.40 * (v / row_max):.2f});'>{v}</td>" for v in row)
-                    + "</tr>"
-                    for ri, row in enumerate(cm)
+            f1_by_cls = {str(p["class_name"]): float(p["f1"]) for p in dm.get("per_class", [])}
+            cls_cards = []
+            for cname in dm.get("classes", []):
+                img_path = PROJECT_ROOT / "samples" / "classes" / pick_key / f"{cname}.jpg"
+                uri = thumb_data_uri(str(img_path), (240, 180))
+                img_tag = f'<img src="{uri}" alt="{esc(cname)}">' if uri else ""
+                f1_txt = f"{f1_by_cls[cname] * 100:.0f}%" if cname in f1_by_cls else "—"
+                cls_cards.append(
+                    f'<div class="mini-card">{img_tag}'
+                    f'<div class="mini-meta"><span>{esc(cname.replace("_", " "))}</span>'
+                    f'<span class="mini-f1">{esc(f1_txt)}</span></div></div>'
                 )
+            st.markdown(f'<div class="mini-grid">{"".join(cls_cards)}</div>', unsafe_allow_html=True)
+
+        with right_col:
+            rc_curve = [p for p in dm.get("risk_coverage", []) if int(p.get("count", 0)) > 0]
+            if rc_curve:
+                thr = st.slider("Abstain when top confidence is below", 0.0, 0.95, 0.60, 0.05, key=f"models_thr_{pick_key}")
+                active_pt = min(rc_curve, key=lambda p: abs(float(p["threshold"]) - thr))
+                n_total = int(dm.get("n_test", active_pt["count"]))
+                n_kept = int(active_pt["count"])
+                acc_kept = (1.0 - float(active_pt["error_rate"])) * 100.0
+                st.markdown(render_threshold_sim_svg(dm.get("risk_coverage", []), active_pt, f"Confidence Gate · {pick_key.title()}"), unsafe_allow_html=True)
                 st.markdown(
-                    f'<div tabindex="0" role="region" aria-label="Confusion matrix" class="table-wrap">'
-                    f'<div class="tbl-title">Confusion Matrix · {esc(pick_dom)} ({esc(winner_key)})</div>'
-                    f'<table class="ap-table"><thead><tr><th>Actual \\ Pred</th>{hdr}</tr></thead><tbody>{b_rows}</tbody></table></div>',
+                    '<div class="grid-3">'
+                    f'<div class="kpi"><div class="kpi-k">Coverage</div><div class="kpi-v">{float(active_pt["coverage"]) * 100:.1f}%</div><div class="kpi-sub">{n_kept}/{n_total}</div></div>'
+                    f'<div class="kpi"><div class="kpi-k">Accuracy</div><div class="kpi-v">{acc_kept:.1f}%</div><div class="kpi-sub">Kept imgs</div></div>'
+                    f'<div class="kpi"><div class="kpi-k">Abstained</div><div class="kpi-v">{max(0, n_total - n_kept)}</div><div class="kpi-sub">Deferred</div></div>'
+                    "</div>",
                     unsafe_allow_html=True,
                 )
 
-    with st.expander("Roads LOCO, Crops Control, Shortcuts & Hosting"):
+    with st.expander("Technical benchmarks, confusion matrices, LOCO & Colab Keras notes"):
+        total_imgs = f"{manifest_summary['total_images']:,}" if manifest_summary else "—"
+        if trained_metrics:
+            r = trained_metrics.get("router", {})
+            rows_html = []
+            for dom, stats in trained_metrics["domains"].items():
+                sb = stats.get("shortcut_baselines", {})
+                best_sc = max(sb.get("metadata_only", 0.0), sb.get("image_size_only", 0.0), sb.get("mean_rgb_only", 0.0))
+                ci = stats["test_accuracy_ci95"]
+                winner = stats.get("winner", stats.get("model_kind", "linear"))
+                rows_html.append(
+                    f"<tr><td><strong>{esc(dom.title())}</strong></td><td><code>{esc(winner)}</code></td>"
+                    f"<td class='num'>{stats['test_accuracy'] * 100:.1f}% ({ci[0] * 100:.1f}–{ci[1] * 100:.1f}%)</td>"
+                    f"<td class='num'>{stats['test_macro_f1'] * 100:.1f}%</td>"
+                    f"<td class='num'>{stats['ece_raw']:.4f} → {stats['ece_calibrated']:.4f}</td>"
+                    f"<td class='num'>{best_sc * 100:.1f}%</td></tr>"
+                )
+            st.markdown(
+                f'<div class="table-wrap"><div class="tbl-title">Winning Specialist Probes ({esc(total_imgs)} images · Router {r.get("test_accuracy", 0)*100:.1f}%)</div>'
+                f'<table class="ap-table"><thead><tr><th>Domain</th><th>Winner</th><th class="num">Test Acc (95% CI)</th>'
+                f'<th class="num">Macro F1</th><th class="num">ECE (Raw → Cal)</th><th class="num">Best Shortcut</th></tr></thead>'
+                f"<tbody>{''.join(rows_html)}</tbody></table></div>",
+                unsafe_allow_html=True,
+            )
+
+        if comparison_metrics:
+            pick_dom = st.selectbox("Drill into domain benchmarks", list(comparison_metrics["domains"].keys()), index=0, key="mi_dom")
+            winner_key = trained_metrics["domains"][pick_dom].get("winner") if trained_metrics else None
+            c_rows = []
+            for mname, mv in comparison_metrics["domains"][pick_dom].items():
+                cls = " class='winner-row'" if mname == winner_key else ""
+                star = " ★" if mname == winner_key else ""
+                c_rows.append(
+                    f"<tr{cls}><td><code>{esc(mname)}</code>{star}</td>"
+                    f"<td><span class='inline-bar-bg'><span class='inline-bar-fg' style='width:{mv['test_accuracy'] * 100:.1f}%'></span></span>{mv['test_accuracy'] * 100:.1f}%</td>"
+                    f"<td class='num'>{mv['val_macro_f1'] * 100:.1f}%</td><td class='num'>{mv['test_macro_f1'] * 100:.1f}%</td>"
+                    f"<td class='num'>{mv['ece_calibrated']:.4f}</td><td class='num'>{mv.get('brier', 0):.4f}</td></tr>"
+                )
+            st.markdown(
+                f'<div class="table-wrap"><div class="tbl-title">CLIP / ConvNeXt / Fusion Candidates · {esc(pick_dom)}</div>'
+                f'<table class="ap-table"><thead><tr><th>Candidate</th><th>Test Acc</th><th class="num">Val F1</th><th class="num">Test F1</th><th class="num">ECE</th><th class="num">Brier</th></tr></thead>'
+                f"<tbody>{''.join(c_rows)}</tbody></table></div>",
+                unsafe_allow_html=True,
+            )
+            if cnn_benchmark and pick_dom in cnn_benchmark.get("domains", {}):
+                b_rows = []
+                for bv in cnn_benchmark["domains"][pick_dom].values():
+                    auc = f"{bv['roc_auc']:.4f}" if bv.get("roc_auc") is not None else "n/a"
+                    b_rows.append(
+                        f"<tr><td><strong>{esc(bv['label'])}</strong><br/><span style='color:#64748B;font-size:0.74rem;'>{bv['params']/1e6:.1f}M · {bv['fp32_size_mb']:.1f} MB</span></td>"
+                        f"<td><span class='inline-bar-bg'><span class='inline-bar-fg' style='width:{bv['test_accuracy'] * 100:.1f}%'></span></span>{bv['test_accuracy'] * 100:.1f}%</td>"
+                        f"<td class='num'>{bv['test_macro_f1'] * 100:.1f}%</td><td class='num'>{bv['weighted_f1'] * 100:.1f}%</td>"
+                        f"<td class='num'>{esc(auc)}</td><td class='num'>{bv['ece_calibrated']:.4f}</td>"
+                        f"<td class='num'>{bv['device_latency_ms']:.1f} / {bv['cpu_latency_ms']:.1f} ms</td></tr>"
+                    )
+                st.markdown(
+                    f'<div class="table-wrap"><div class="tbl-title">5-CNN Transfer Benchmark · {esc(pick_dom)}</div>'
+                    f'<table class="ap-table"><thead><tr><th>Backbone</th><th>Test Acc</th><th class="num">Macro F1</th><th class="num">Wtd F1</th><th class="num">ROC-AUC</th><th class="num">ECE</th><th class="num">MPS / CPU</th></tr></thead>'
+                    f"<tbody>{''.join(b_rows)}</tbody></table></div>",
+                    unsafe_allow_html=True,
+                )
+            if trained_metrics and pick_dom in trained_metrics["domains"]:
+                dm = trained_metrics["domains"][pick_dom]
+                s1, s2 = st.columns(2, gap="medium")
+                s1.markdown(render_reliability_svg(dm.get("reliability_bins", []), f"Reliability · {pick_dom}"), unsafe_allow_html=True)
+                s2.markdown(render_risk_coverage_svg(dm.get("risk_coverage", []), f"Risk-Coverage · {pick_dom}"), unsafe_allow_html=True)
+                classes = dm.get("classes", [])
+                cm = dm.get("confusion_matrix", [])
+                if classes and cm:
+                    row_max = max(1, max(max(row) for row in cm))
+                    hdr = "".join(f"<th class='cm-cell'>{esc(c.replace('_', ' '))}</th>" for c in classes)
+                    b_rows = "".join(
+                        f"<tr><th scope='row'>{esc(classes[ri].replace('_', ' '))}</th>"
+                        + "".join(f"<td class='cm-cell' style='background:rgba(37,99,235,{0.06 + 0.40 * (v / row_max):.2f});'>{v}</td>" for v in row)
+                        + "</tr>"
+                        for ri, row in enumerate(cm)
+                    )
+                    st.markdown(
+                        f'<div class="table-wrap"><div class="tbl-title">Confusion Matrix · {esc(pick_dom)}</div>'
+                        f'<table class="ap-table"><thead><tr><th>Actual \\ Pred</th>{hdr}</tr></thead><tbody>{b_rows}</tbody></table></div>',
+                        unsafe_allow_html=True,
+                    )
+
         if trained_metrics:
             loco = trained_metrics["domains"].get("roads", {}).get("leave_one_country_out")
             if loco:
@@ -1099,14 +1203,17 @@ def render_models_tab(
                 for dom, v in shortcut_metrics["domains"].items()
             )
             st.markdown(
-                f'<div class="table-wrap"><div class="tbl-title">Mandatory Shortcut Baselines</div>'
+                f'<div class="table-wrap"><div class="tbl-title">Shortcut Baselines</div>'
                 f'<table class="ap-table"><thead><tr><th>Domain</th><th class="num">Chance</th><th class="num">Metadata</th><th class="num">Size</th><th class="num">RGB</th></tr></thead><tbody>{s_rows}</tbody></table></div>',
                 unsafe_allow_html=True,
             )
-        st.caption("Host free on **share.streamlit.io** → repo `chetx27/sic-project`, branch `main`, main file `app.py`.")
+        st.caption(
+            "Note: `models/final_models/*.keras` (89 MB MobileNetV2, Keras 3.15) are preserved from Colab training and "
+            "require TensorFlow/Keras 3.15 to execute; live Studio runs portable `.npz` probes + PyTorch/OpenCLIP."
+        )
 
 
-def render_batch_tab(
+def render_batch_section(
     backbone_id: str,
     input_size: int,
     clip_model_name: str,
@@ -1114,6 +1221,7 @@ def render_batch_tab(
     domain_mode: str,
     custom_labels: List[str],
     device: str,
+    enable_detector: bool,
 ) -> None:
     batch_files = st.file_uploader(
         "Upload multiple images for batch scoring",
@@ -1122,45 +1230,58 @@ def render_batch_tab(
         key="batch_uploader",
     )
     if not batch_files:
-        st.info("Drop 2 or more images here, then click **Run batch scoring**. Models remain idle until you click Run.")
+        st.info("Drop 2 or more images here, then click **Run batch scoring**.")
         return
 
     if st.button("Run batch scoring", type="primary"):
         timm_b = cached_timm(backbone_id, device)
         clip_b = cached_openclip(clip_model_name, clip_pretrained, device)
         probes = cached_probes()
+        tax = cached_taxonomy()
         rows: List[Dict[str, object]] = []
         prog = st.progress(0.0)
         for idx, uf in enumerate(batch_files):
             raw_bytes = uf.getvalue()
             sha = hashlib.sha256(raw_bytes).hexdigest()
-            try:
-                r, _, _ = classify_image(
-                    image=Image.open(io.BytesIO(raw_bytes)),
-                    timm_bundle=timm_b,
-                    clip_bundle=clip_b,
-                    backbone_id=backbone_id,
-                    input_size=input_size,
-                    domain_mode=domain_mode,
-                    custom_labels=custom_labels,
-                    device=device,
-                    enable_gradcam=False,
-                    clip_model_label=f"{clip_model_name}/{clip_pretrained}",
-                    trained_probes=probes,
-                    image_sha256=sha,
-                )
+            val = validate_image_bytes(raw_bytes, uf.name)
+            if not val.ok or val.image is None:
                 rows.append({
-                    "file": uf.name, "sha256": sha, "primary": r.primary_label,
-                    "primary_pct": round(r.primary_confidence * 100, 1), "source": r.primary_source,
-                    "openclip": r.clip_top5[0].label, "ood_flag": r.trained_is_ood,
-                    "uncertain": r.is_uncertain, "latency_ms": r.latency.total_ms,
+                    "file": uf.name, "sha256": sha, "primary": val.error_message or "Invalid image",
+                    "outcome": "unsupported", "primary_pct": 0.0, "source": "error",
+                    "openclip": "-", "ood_flag": False, "uncertain": True, "latency_ms": 0.0,
                 })
-            except Exception as exc:
-                rows.append({
-                    "file": uf.name, "sha256": sha, "primary": f"ERROR: {exc}",
-                    "primary_pct": 0.0, "source": "error", "openclip": "-",
-                    "ood_flag": False, "uncertain": True, "latency_ms": 0.0,
-                })
+            else:
+                try:
+                    r, _, _ = classify_image(
+                        image=val.image,
+                        timm_bundle=timm_b,
+                        clip_bundle=clip_b,
+                        backbone_id=backbone_id,
+                        input_size=input_size,
+                        domain_mode=domain_mode,
+                        custom_labels=custom_labels,
+                        device=device,
+                        enable_gradcam=False,
+                        clip_model_label=f"{clip_model_name}/{clip_pretrained}",
+                        trained_probes=probes,
+                        image_sha256=sha,
+                        taxonomy=tax,
+                        enable_detector=enable_detector,
+                    )
+                    rows.append({
+                        "file": uf.name, "sha256": sha, "primary": r.primary_label,
+                        "outcome": r.outcome_code, "primary_pct": round(r.primary_confidence * 100, 1),
+                        "source": r.primary_source,
+                        "openclip": r.clip_top5[0].label if r.clip_top5 else "-",
+                        "ood_flag": r.trained_is_ood, "uncertain": r.is_uncertain,
+                        "latency_ms": r.latency.total_ms,
+                    })
+                except Exception as exc:
+                    rows.append({
+                        "file": uf.name, "sha256": sha, "primary": f"Error: {type(exc).__name__}",
+                        "outcome": "unsupported", "primary_pct": 0.0, "source": "error",
+                        "openclip": "-", "ood_flag": False, "uncertain": True, "latency_ms": 0.0,
+                    })
             prog.progress((idx + 1) / len(batch_files))
         st.session_state["last_batch_rows"] = rows
 
@@ -1178,14 +1299,14 @@ def render_batch_tab(
         )
         b_html = "".join(
             f"<tr><td>{esc(r['file'])}</td><td><strong>{esc(r['primary'])}</strong></td>"
+            f"<td><code>{esc(r['outcome'])}</code></td>"
             f"<td class='num'>{float(r['primary_pct']):.1f}%</td><td>{esc(r['openclip'])}</td>"
             f"<td class='num'>{float(r['latency_ms']):.0f} ms</td></tr>"
             for r in rows
         )
         st.markdown(
-            f'<div tabindex="0" role="region" aria-label="Batch results" class="table-wrap">'
-            f'<div class="tbl-title">Batch Output</div>'
-            f'<table class="ap-table"><thead><tr><th>File</th><th>Verdict</th><th class="num">Score</th><th>OpenCLIP</th><th class="num">Latency</th></tr></thead><tbody>{b_html}</tbody></table></div>',
+            f'<div class="table-wrap"><div class="tbl-title">Batch Output</div>'
+            f'<table class="ap-table"><thead><tr><th>File</th><th>Verdict</th><th>Outcome</th><th class="num">Score</th><th>Open-World</th><th class="num">Latency</th></tr></thead><tbody>{b_html}</tbody></table></div>',
             unsafe_allow_html=True,
         )
         buf = io.StringIO()
@@ -1195,10 +1316,11 @@ def render_batch_tab(
         c1, c2, c3 = st.columns(3, gap="small")
         c1.download_button("Download CSV", buf.getvalue(), "fieldlens_batch.csv", "text/csv", width="stretch")
         c2.download_button("Download JSON", json.dumps(rows, indent=2), "fieldlens_batch.json", "application/json", width="stretch")
-        if c3.button("Log all to Tracker", width="stretch"):
+        if c3.button("Log all to Tracker (consent)", width="stretch"):
             for r in rows:
                 if r["source"] != "error":
-                    log_prediction(
+                    save_consented_prediction(
+                        consent_granted=True,
                         filename=str(r["file"]), image_sha256=str(r["sha256"]),
                         primary_label=str(r["primary"]), primary_confidence=float(r["primary_pct"]) / 100.0,
                         primary_source=str(r["source"]), clip_top1=str(r["openclip"]),
@@ -1208,9 +1330,116 @@ def render_batch_tab(
             st.success("Logged batch entries to Tracker.")
 
 
+def render_tracker_tab(
+    backbone_id: str,
+    input_size: int,
+    clip_model_name: str,
+    clip_pretrained: str,
+    domain_mode: str,
+    custom_labels: List[str],
+    device: str,
+    enable_detector: bool,
+) -> None:
+    sub = st.radio(
+        "Tracker mode",
+        ["Review Queue & History", "Batch Scoring"],
+        horizontal=True,
+        key="tracker_submode",
+        label_visibility="collapsed",
+    )
+    if sub == "Batch Scoring":
+        render_batch_section(backbone_id, input_size, clip_model_name, clip_pretrained, domain_mode, custom_labels, device, enable_detector)
+        return
+
+    summary = get_tracking_summary()
+    agr = f"{summary['agreement_rate'] * 100:.1f}%" if summary["agreement_rate"] is not None else "—"
+    avg_lat = f"{summary['avg_latency_ms']:.0f} ms" if summary["avg_latency_ms"] is not None else "—"
+    st.markdown(
+        '<div class="grid-5">'
+        f'<div class="kpi"><div class="kpi-k">Total Tracked</div><div class="kpi-v">{summary["total_logged"]}</div><div class="kpi-sub">Consent-saved</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Reviewed</div><div class="kpi-v">{summary["reviewed_count"]}</div><div class="kpi-sub">{summary["status_counts"]["unreviewed"]} pending</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Human Agreement</div><div class="kpi-v">{esc(agr)}</div><div class="kpi-sub">Accepted / decided</div></div>'
+        f'<div class="kpi"><div class="kpi-k">OOD / Uncertain</div><div class="kpi-v">{summary["ood_count"]} / {summary["uncertain_count"]}</div><div class="kpi-sub">Needs review</div></div>'
+        f'<div class="kpi"><div class="kpi-k">Retrain Queue</div><div class="kpi-v">{summary["retrain_count"]}</div><div class="kpi-sub">Avg {esc(avg_lat)}</div></div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    if summary["total_logged"] == 0:
+        st.markdown(
+            '<div class="card"><div class="eyebrow">No tracked runs yet</div>'
+            "<p style='margin:0.2rem 0 0 0;color:#64748B;font-size:0.9rem;'>"
+            "Predictions are only saved when you click <strong>Save to Tracker (consent)</strong>, submit a correction, "
+            "or enable consent auto-saving inside <strong>Advanced settings</strong>. Corrections are never auto-ingested into training.</p></div>",
+            unsafe_allow_html=True,
+        )
+        return
+
+    unc_q = get_uncertain_queue()
+    if unc_q:
+        st.markdown(
+            f'<div class="note-banner"><strong>Uncertain / OOD review queue:</strong> {len(unc_q)} unreviewed item(s) flagged for human verification.</div>',
+            unsafe_allow_html=True,
+        )
+
+    c_l, c_r = st.columns([1.2, 1.0], gap="medium")
+    c_l.markdown(render_status_bar_svg(summary["status_counts"], summary["total_logged"]), unsafe_allow_html=True)
+    c_r.markdown(render_bar_svg(summary["domain_counts"], "Tracked Runs by Domain"), unsafe_allow_html=True)
+
+    f1, f2 = st.columns([2.0, 1.0], gap="small")
+    search = f1.text_input("Search filename, predicted label, or correction", placeholder="mango, parrot, pothole…")
+    status_filter = f2.selectbox("Filter status", ["all", "unreviewed", "accepted", "corrected", "rejected", "retrain_candidate"])
+    hist_rows = list_predictions(search=search, status_filter=status_filter)
+
+    if hist_rows:
+        h_html = "".join(
+            f"<tr><td>#{r['id']}</td><td>{esc(r['filename'])}</td>"
+            f"<td><strong>{esc(r['primary_label'])}</strong> ({r['primary_confidence'] * 100:.1f}%)</td>"
+            f"<td>{esc(r['human_label'] or '—')}</td>"
+            f"<td><code>{esc(r['feedback_status'])}</code></td>"
+            f"<td class='num'>{esc(str(r['created_at'])[:16].replace('T', ' '))}</td></tr>"
+            for r in hist_rows
+        )
+        st.markdown(
+            f'<div class="table-wrap"><div class="tbl-title">Filtered Log ({len(hist_rows)} rows)</div>'
+            f'<table class="ap-table"><thead><tr><th>ID</th><th>File</th><th>Model Verdict</th><th>Human Label</th><th>Status</th><th class="num">UTC</th></tr></thead>'
+            f"<tbody>{h_html}</tbody></table></div>",
+            unsafe_allow_html=True,
+        )
+        approved = export_approved_retraining_bundle()
+        dl1, dl2, dl3 = st.columns(3, gap="small")
+        dl1.download_button("Export CSV", export_history_csv(hist_rows), "fieldlens_tracker.csv", "text/csv", width="stretch")
+        dl2.download_button("Export JSON", json.dumps(hist_rows, indent=2), "fieldlens_tracker.json", "application/json", width="stretch")
+        dl3.download_button(
+            f"Export approved ({approved['approved_count']})",
+            approved["json_text"],
+            "fieldlens_approved_retrain.json",
+            "application/json",
+            width="stretch",
+        )
+
+        st.markdown('<div class="section-hd"><h4>Review or Correct Record</h4><span>Human-approved only — never auto-trained</span></div>', unsafe_allow_html=True)
+        pick_id = st.selectbox("Record ID", [int(r["id"]) for r in hist_rows])
+        sel = next(r for r in hist_rows if int(r["id"]) == pick_id)
+        rc1, rc2, rc3 = st.columns(3, gap="small")
+        statuses = ["unreviewed", "accepted", "corrected", "rejected", "retrain_candidate"]
+        new_status = rc1.selectbox("Status", statuses, index=statuses.index(str(sel["feedback_status"])))
+        new_label = rc2.text_input("Human-corrected label", value=str(sel["human_label"] or ""))
+        new_notes = rc3.text_input("Notes", value=str(sel["notes"] or ""))
+        b1, b2 = st.columns(2, gap="small")
+        if b1.button("Save review", width="stretch"):
+            update_feedback(pick_id, feedback_status=new_status, human_label=new_label, notes=new_notes)
+            st.success(f"Updated record #{pick_id}.")
+            st.rerun()
+        if b2.button("Delete record", width="stretch"):
+            delete_prediction(pick_id)
+            st.rerun()
+
+
 def main() -> None:
     device = get_best_device()
     dev_text = device_label(device)
+    tax = cached_taxonomy()
     manifest_summary = load_json(MANIFEST_SUMMARY_JSON)
     quality_report = load_json(QUALITY_REPORT_JSON)
     trained_metrics = load_json(TRAINED_METRICS_JSON)
@@ -1218,38 +1447,42 @@ def main() -> None:
     shortcut_metrics = load_json(SHORTCUT_JSON)
     cnn_benchmark = load_json(CNN_BENCHMARK_JSON)
     track_summary = get_tracking_summary()
+    det_probe = probe_detector_availability()
 
-    if "selected_sample" not in st.session_state:
-        st.session_state["selected_sample"] = None
-    if "chat_history" not in st.session_state:
-        st.session_state["chat_history"] = []
-    if "active_result" not in st.session_state:
-        st.session_state["active_result"] = None
+    st.session_state.setdefault("selected_sample", None)
+    st.session_state.setdefault("chat_history", [])
+    st.session_state.setdefault("active_result", None)
 
     with st.sidebar:
-        st.markdown("### Models")
+        st.markdown("### FieldLens")
         clip_label = st.selectbox("Vision-Language Model", list(OPENCLIP_CHOICES.keys()), index=0)
         clip_model_name, clip_pretrained = OPENCLIP_CHOICES[clip_label]
-        backbone_label = st.selectbox("Attribution Backbone", list(BACKBONE_CHOICES.keys()), index=0)
-        backbone_id, input_size = BACKBONE_CHOICES[backbone_label]
-        domain_mode = st.selectbox("Label Scope", list(DOMAIN_LABELS.keys()), index=0)
-        custom_raw = st.text_input("Custom Labels", placeholder="dragonfruit, avocado, kiwi")
-        custom_labels = [x.strip() for x in custom_raw.split(",") if x.strip()]
+        domain_mode = st.selectbox("Recognition Mode", SCOPE_OPTIONS, index=0)
 
-        st.markdown("### Tracking & Explainability")
-        auto_log = st.toggle("Auto-log runs to Tracker", value=False)
-        enable_gradcam = st.toggle("Attribution overlay", value=True)
-        cam_method = st.radio("Method", list(CAM_METHODS), horizontal=True)
-        cam_rank_label = st.selectbox("Target timm class", ["Top-1", "Top-2", "Top-3", "Top-4", "Top-5"], index=0)
-        cam_target_rank = int(cam_rank_label.split("-")[1]) - 1
-        colormap_name = st.selectbox("Colormap", list(COLORMAPS.keys()), index=0)
-        cam_alpha = st.slider("Opacity", 0.10, 0.85, 0.45, 0.05)
+        with st.expander("Advanced settings"):
+            backbone_label = st.selectbox("Attribution Backbone", list(BACKBONE_CHOICES.keys()), index=0)
+            backbone_id, input_size = BACKBONE_CHOICES[backbone_label]
+            custom_raw = st.text_input("Custom zero-shot labels", placeholder="macaw, hibiscus, espresso")
+            custom_labels = [x.strip() for x in custom_raw.split(",") if x.strip()]
+            enable_gradcam = st.toggle("Attribution overlay", value=True)
+            cam_method = st.radio("Method", list(CAM_METHODS), horizontal=True)
+            cam_rank_label = st.selectbox("Target timm class", ["Top-1", "Top-2", "Top-3", "Top-4", "Top-5"], index=0)
+            cam_target_rank = int(cam_rank_label.split("-")[1]) - 1
+            colormap_name = st.selectbox("Colormap", list(COLORMAPS.keys()), index=0)
+            cam_alpha = st.slider("Overlay opacity", 0.10, 0.85, 0.45, 0.05)
+            enable_detector = st.toggle(
+                "Multi-object detector (local)",
+                value=det_probe.available,
+                help=det_probe.status_message,
+            )
+            auto_log = st.toggle("Consent: auto-save runs to Tracker", value=False)
+            llm_provider = st.selectbox("Assistant Mode", ["Local (No API Key)", "Gemini", "OpenAI", "Groq"], index=0)
+            api_key = st.text_input(f"{llm_provider} API Key", type="password") if llm_provider != "Local (No API Key)" else ""
 
-        st.markdown("### Assistant")
-        llm_provider = st.selectbox("Mode", ["Local (No API Key)", "Gemini", "OpenAI", "Groq"], index=0)
-        api_key = st.text_input(f"{llm_provider} API Key", type="password") if llm_provider != "Local (No API Key)" else ""
-        st.markdown("---")
-        st.caption("Models load on demand only. Roads & crops outputs are automated estimates, not professional diagnoses.")
+        st.caption(
+            f"Detector: {'ready (' + det_probe.backend + ')' if det_probe.available else 'unavailable offline (whole-image)'}. "
+            "Models load lazily on upload."
+        )
 
     probe_count = len(list((PROJECT_ROOT / "models" / "classifiers").glob("*.npz")))
     model_chip = "Idle" if st.session_state["active_result"] is None else "Active"
@@ -1261,28 +1494,36 @@ def main() -> None:
         f'<div class="app-bar">'
         f'<div class="brand-group"><div class="brand-mark">{brand_svg}</div>'
         f'<div><h1 class="app-title">FieldLens</h1>'
-        f'<p class="app-sub">Identify anything with SigLIP / OpenCLIP, or inspect 19 calibrated dataset classes</p></div></div>'
+        f'<p class="app-sub">Open-world visual intelligence + 19 calibrated specialist classes</p></div></div>'
         f'<div class="chip-row">'
         f'<span class="chip chip-live">● {esc(dev_text)}</span>'
-        f'<span class="chip">{probe_count} models</span>'
+        f'<span class="chip">{len(tax.nodes)} concepts</span>'
+        f'<span class="chip">{probe_count} probes</span>'
         f'<span class="chip">{track_summary["total_logged"]} tracked</span>'
         f'<span class="chip">{esc(model_chip)}</span>'
         f"</div></div>",
         unsafe_allow_html=True,
     )
 
-    render_scope_disclaimer(trained_metrics)
+    render_scope_disclaimer(trained_metrics, tax)
 
-    tab_studio, tab_track, tab_data, tab_models, tab_batch, tab_agent = st.tabs(
-        ["Studio", "Tracker", "Dataset", "Models", "Batch", "Assistant"]
+    tab_studio, tab_explore, tab_data, tab_models, tab_track, tab_agent = st.tabs(
+        ["Studio", "Explore", "Dataset", "Models", "Tracker", "Assistant"]
     )
 
     with tab_studio:
-        up_col, cam_col = st.columns([1.6, 0.4], vertical_alignment="center")
+        st.markdown(
+            '<div class="minimal-hero">'
+            "<h2>Analyze any photo</h2>"
+            "<p>Upload an animal, bird, flower, fruit, crop leaf, road, or everyday object for honest specialist or open-world identification.</p>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        up_col, cam_col = st.columns([1.65, 0.35], vertical_alignment="center")
         with up_col:
             uploaded = st.file_uploader(
-                "Drop an image to inspect (JPEG, PNG, WEBP, BMP)",
-                type=["jpg", "jpeg", "png", "webp", "bmp"],
+                "Upload an image (JPG, PNG, WebP, BMP, TIFF · max 20 MB)",
+                type=["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff"],
                 label_visibility="collapsed",
             )
         with cam_col:
@@ -1302,66 +1543,87 @@ def main() -> None:
                 active_name, active_bytes = f"{sl.lower().replace(' ', '_')}{p.suffix}", p.read_bytes()
 
         if active_bytes is None or active_name is None:
-            clicked = render_ready_landing(trained_metrics, track_summary)
+            clicked = render_minimal_studio_landing(tax)
             if clicked:
                 st.session_state["selected_sample"] = clicked
                 st.rerun()
         else:
-            tl, tr = st.columns([3.2, 0.8], vertical_alignment="center")
-            tl.markdown(f"#### Inspecting: `{active_name}`")
-            if st.session_state.get("selected_sample") and uploaded is None and cam_photo is None:
-                if tr.button("← Samples", key="clear_sample", width="stretch"):
+            val = validate_image_bytes(active_bytes, active_name, max_mb=20.0)
+            if not val.ok or val.image is None:
+                st.error(val.error_message or "Could not decode uploaded image.")
+                if st.session_state.get("selected_sample") and st.button("← Back to samples"):
                     st.session_state["selected_sample"] = None
-                    st.session_state["cached_run"] = None
-                    st.session_state["active_result"] = None
                     st.rerun()
-
-            img_sha = hashlib.sha256(active_bytes).hexdigest()
-            run_key = (
-                active_name, img_sha, backbone_id, clip_model_name, domain_mode,
-                custom_raw, enable_gradcam, cam_method, cam_target_rank, colormap_name, cam_alpha,
-            )
-            cached_run = st.session_state.get("cached_run")
-            if cached_run and cached_run[0] == run_key:
-                _, result, overlay, cropped = cached_run
             else:
-                with st.spinner("Loading models & analyzing image…"):
-                    result, overlay, cropped = classify_image(
-                        image=Image.open(io.BytesIO(active_bytes)),
-                        timm_bundle=cached_timm(backbone_id, device),
-                        clip_bundle=cached_openclip(clip_model_name, clip_pretrained, device),
-                        backbone_id=backbone_id,
-                        input_size=input_size,
-                        domain_mode=domain_mode,
-                        custom_labels=custom_labels,
-                        device=device,
-                        enable_gradcam=enable_gradcam,
-                        colormap_name=colormap_name,
-                        cam_alpha=cam_alpha,
-                        clip_model_label=f"{clip_model_name}/{clip_pretrained}",
-                        trained_probes=cached_probes(),
-                        cam_method=cam_method,
-                        cam_target_rank=cam_target_rank,
-                        retrieval_bundle=cached_retrieval(),
-                        image_sha256=img_sha,
-                    )
-                st.session_state["cached_run"] = (run_key, result, overlay, cropped)
-                if auto_log:
-                    log_prediction(
-                        filename=active_name, image_sha256=img_sha,
-                        primary_label=result.primary_label, primary_confidence=result.primary_confidence,
-                        primary_source=result.primary_source,
-                        clip_top1=result.clip_top5[0].label if result.clip_top5 else None,
-                        timm_top1=result.timm_top5[0].label if result.timm_top5 else None,
-                        trained_domain=result.trained_domain, ood_distance=result.trained_ood_distance,
-                        is_ood=result.trained_is_ood, is_uncertain=result.is_uncertain,
-                        latency_ms=result.latency.total_ms, backbone_id=result.backbone_id,
-                    )
-            st.session_state["active_result"] = result
-            render_studio_result(active_name, result, overlay, cropped, trained_metrics, shortcut_metrics, llm_provider, api_key)
+                tl, tr = st.columns([3.2, 0.8], vertical_alignment="center")
+                tl.markdown(f"#### Inspecting: `{active_name}`")
+                if st.session_state.get("selected_sample") and uploaded is None and cam_photo is None:
+                    if tr.button("← Samples", key="clear_sample", width="stretch"):
+                        st.session_state["selected_sample"] = None
+                        st.session_state["cached_run"] = None
+                        st.session_state["active_result"] = None
+                        st.rerun()
 
-    with tab_track:
-        render_tracker_tab()
+                img_sha = hashlib.sha256(active_bytes).hexdigest()
+                run_key = (
+                    active_name, img_sha, backbone_id, clip_model_name, domain_mode,
+                    custom_raw, enable_gradcam, cam_method, cam_target_rank, colormap_name,
+                    cam_alpha, enable_detector,
+                )
+                cached_run = st.session_state.get("cached_run")
+                if cached_run and cached_run[0] == run_key:
+                    _, result, overlay, cropped = cached_run
+                else:
+                    try:
+                        with st.spinner("Analyzing image across specialist & open-world engines…"):
+                            result, overlay, cropped = classify_image(
+                                image=val.image,
+                                timm_bundle=cached_timm(backbone_id, device),
+                                clip_bundle=cached_openclip(clip_model_name, clip_pretrained, device),
+                                backbone_id=backbone_id,
+                                input_size=input_size,
+                                domain_mode=domain_mode,
+                                custom_labels=custom_labels,
+                                device=device,
+                                enable_gradcam=enable_gradcam,
+                                colormap_name=colormap_name,
+                                cam_alpha=cam_alpha,
+                                clip_model_label=f"{clip_model_name}/{clip_pretrained}",
+                                trained_probes=cached_probes(),
+                                cam_method=cam_method,
+                                cam_target_rank=cam_target_rank,
+                                retrieval_bundle=cached_retrieval(),
+                                image_sha256=img_sha,
+                                taxonomy=tax,
+                                enable_detector=enable_detector,
+                            )
+                    except Exception as exc:
+                        st.error(
+                            f"Model inference could not complete cleanly ({type(exc).__name__}). "
+                            "If running offline, select a locally cached model (`ViT-B-32` or `ViT-L-14`)."
+                        )
+                        st.stop()
+                    st.session_state["cached_run"] = (run_key, result, overlay, cropped)
+                    if auto_log:
+                        save_consented_prediction(
+                            consent_granted=True,
+                            filename=active_name, image_sha256=img_sha,
+                            primary_label=result.primary_label, primary_confidence=result.primary_confidence,
+                            primary_source=result.primary_source,
+                            clip_top1=result.clip_top5[0].label if result.clip_top5 else None,
+                            timm_top1=result.timm_top5[0].label if result.timm_top5 else None,
+                            trained_domain=result.trained_domain, ood_distance=result.trained_ood_distance,
+                            is_ood=result.trained_is_ood, is_uncertain=result.is_uncertain,
+                            latency_ms=result.latency.total_ms, backbone_id=result.backbone_id,
+                        )
+                st.session_state["active_result"] = result
+                render_studio_result(active_name, val.image, result, overlay, cropped, trained_metrics, shortcut_metrics, llm_provider, api_key)
+
+    with tab_explore:
+        pick = render_explore_tab(tax, trained_metrics)
+        if pick:
+            st.session_state["selected_sample"] = pick
+            st.rerun()
 
     with tab_data:
         render_dataset_tab(quality_report)
@@ -1369,15 +1631,15 @@ def main() -> None:
     with tab_models:
         render_models_tab(manifest_summary, trained_metrics, comparison_metrics, shortcut_metrics, cnn_benchmark)
 
-    with tab_batch:
-        render_batch_tab(backbone_id, input_size, clip_model_name, clip_pretrained, domain_mode, custom_labels, device)
+    with tab_track:
+        render_tracker_tab(backbone_id, input_size, clip_model_name, clip_pretrained, domain_mode, custom_labels, device, enable_detector)
 
     with tab_agent:
         active_res: Optional[ClassificationResult] = st.session_state.get("active_result")
         st.caption(
             f"Live LLM via **{llm_provider}** (grounded in JSON evidence)"
             if llm_provider != "Local (No API Key)" and api_key.strip()
-            else "Local deterministic assistant — answers strictly from active run evidence and committed audit JSON."
+            else "Local deterministic assistant — answers strictly from active run evidence, taxonomy lineage, and audit JSON."
         )
         qp_cols = st.columns(3, gap="small")
         chosen_prompt: Optional[str] = None
@@ -1392,7 +1654,7 @@ def main() -> None:
                 st.markdown(msg["content"])
                 if msg.get("badge"):
                     st.caption(msg["badge"])
-        typed = st.chat_input("Ask about predictions, Grad-CAM++, trust, shortcuts, or hosting…")
+        typed = st.chat_input("Ask about predictions, lineage, disagreements, Grad-CAM++, shortcuts, or hosting…")
         user_prompt = typed or chosen_prompt
         if user_prompt:
             st.session_state["chat_history"].append({"role": "user", "content": user_prompt})
