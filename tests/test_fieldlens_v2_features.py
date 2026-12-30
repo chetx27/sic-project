@@ -213,3 +213,19 @@ def test_pointer_highlight_component_wired() -> None:
     assert "#3b82f6" in src
     assert "rotate(-90deg)" in src
     assert "prefers-reduced-motion: reduce" in src
+
+
+def test_globe_component_wired() -> None:
+    from pathlib import Path
+
+    init_src = Path("fieldlens/components/__init__.py").read_text(encoding="utf-8")
+    assert "def render_globe(" in init_src
+    assert '"fieldlens_globe"' in init_src
+
+    html_path = Path("fieldlens/components/globe/index.html")
+    assert html_path.is_file()
+    src = html_path.read_text(encoding="utf-8")
+    assert "hexToRgb" in src and "genRandomNumbers" in src
+    assert "#062056" in src and "#06b6d4" in src
+    assert "India" in src and "Norway" in src and "Czech Republic" in src
+    assert "prefers-reduced-motion: reduce" in src

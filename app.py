@@ -46,6 +46,7 @@ from fieldlens.blind_spots import compute_blind_spot_insights
 from fieldlens.components import (
     render_background_ripple_effect,
     render_copy_button,
+    render_globe,
     render_hero_experience,
     render_nav_pill,
     render_pointer_highlight_header,
@@ -1798,9 +1799,11 @@ def render_about_page(trained_metrics: Optional[dict], shortcut_metrics: Optiona
         "</div></div>",
         unsafe_allow_html=True,
     )
-    mode = st.radio("Section", ["Tracker & Active Learning", "Batch Scoring", "Evidence Assistant", "About FieldLens"], horizontal=True, key="about_mode", label_visibility="collapsed")
+    mode = st.radio("Section", ["About FieldLens", "Tracker & Active Learning", "Batch Scoring", "Evidence Assistant"], horizontal=True, key="about_mode", label_visibility="collapsed")
 
     if mode == "About FieldLens":
+        render_globe(key="about_rdd2022_globe")
+        st.markdown('<div class="v-gap"></div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="pipeline-row"><div class="pipeline-num">A</div><h4>Philosophy</h4><p>Most image classifiers force unfamiliar photographs into a small label list. FieldLens separates calibrated specialist prediction from hierarchical open-vocabulary comparison and explicitly marks uncertainty.</p></div>'
             '<div class="pipeline-row"><div class="pipeline-num">B</div><h4>Honest Limits</h4><p>Multi-object bounding boxes are unavailable offline without local detector weights. Crops and Roads sit near shortcut baselines and are never clinical, engineering, or agronomic diagnoses. Grad-CAM visualizes activation — not causal reasoning.</p></div>'

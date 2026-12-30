@@ -41,6 +41,10 @@ _pointer_highlight_component = components.declare_component(
     "fieldlens_pointer_highlight",
     path=str(_COMPONENTS_ROOT / "pointer_highlight"),
 )
+_globe_component = components.declare_component(
+    "fieldlens_globe",
+    path=str(_COMPONENTS_ROOT / "globe"),
+)
 
 
 def render_hero_experience(payload: Dict[str, Any], key: str = "fieldlens_hero") -> Optional[Dict[str, Any]]:
@@ -175,6 +179,32 @@ def render_pointer_highlight_header(
         highlight=str(highlight),
         suffix=str(suffix),
         subtitle=str(subtitle),
+        theme="light" if theme == "light" else "dark",
+        default=None,
+        key=key,
+    )
+
+
+def render_globe(
+    *,
+    markers: Optional[List[Dict[str, Any]]] = None,
+    arcs: Optional[List[Dict[str, Any]]] = None,
+    title: str = "Where our road dataset comes from",
+    subtitle: str = (
+        "1,500 road-damage images in data/manifest.csv come from six RDD2022 countries. "
+        "Drag to rotate or hover a marker."
+    ),
+    note: str = "Approximate country centers for RDD2022 provenance — not live user traffic or deployment telemetry.",
+    theme: str = "dark",
+    key: str = "fieldlens_globe",
+) -> None:
+    """Render the interactive zero-CDN 3D dataset provenance Globe."""
+    _globe_component(
+        markers=markers if markers is not None else [],
+        arcs=arcs if arcs is not None else [],
+        title=str(title),
+        subtitle=str(subtitle),
+        note=str(note),
         theme="light" if theme == "light" else "dark",
         default=None,
         key=key,
