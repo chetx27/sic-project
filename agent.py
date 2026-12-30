@@ -1,4 +1,4 @@
-"""Evidence Assistant for Aperture Vision.
+"""Evidence Assistant for FieldLens.
 
 Two strictly honest modes:
   1. Local deterministic mode (default, zero API key): answers questions directly
@@ -149,7 +149,7 @@ def _call_external_llm(
     trained_metrics: Optional[dict],
 ) -> Tuple[str, Optional[str]]:
     system_prompt = (
-        "You are a factual computer vision inspection assistant inside Aperture Vision. "
+        "You are a factual computer vision inspection assistant inside FieldLens. "
         "Answer strictly from the supplied JSON evidence. Never invent metrics, percentages, "
         "or diagnoses. Keep answers concise, structured, and honest about uncertainty and dataset shortcuts."
     )

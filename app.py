@@ -1,9 +1,9 @@
-"""Aperture Vision — Pure-Python Visual Inspection & Tracking Studio.
+"""FieldLens — Visual Identifier & Inspection Studio.
 
 Models load lazily ONLY after the user uploads an image, captures from webcam,
-or explicitly clicks a sample button. All HTML interpolations escape dynamic
-strings with html.escape(). All card rows use locked CSS Grid + aspect-ratio
-thumbnails so sibling blocks align on uniform heights.
+or clicks a sample button. All HTML interpolations escape dynamic strings with
+html.escape(). Styled in Warm Editorial Light (paper canvas, charcoal ink,
+terracotta & botanical sage accents).
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import hashlib
 import html
 import io
 import json
+import random
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -81,7 +82,7 @@ DEFAULT_TRAINED_CLASSES: Dict[str, List[str]] = {
 
 
 def render_scope_disclaimer(trained_metrics: Optional[dict]) -> None:
-    """Render a persistent top banner distinguishing trained dataset classes from unsupported objects."""
+    """Compact top notice distinguishing trained dataset classes from open-world objects."""
     domains_map: Dict[str, List[str]] = {}
     metrics_domains = (trained_metrics or {}).get("domains", {})
     for key in ("animals", "fruits", "crops", "roads"):
@@ -89,46 +90,38 @@ def render_scope_disclaimer(trained_metrics: Optional[dict]) -> None:
         domains_map[key] = [str(c) for c in cls_list]
 
     total_classes = sum(len(v) for v in domains_map.values())
+    summary_counts = ", ".join(f"{dom.title()} ({len(clss)})" for dom, clss in domains_map.items())
     trained_rows = "".join(
-        f'<div><span class="scope-dom">{esc(dom.title())} ({len(clss)}):</span> '
-        f'{esc(", ".join(c.replace("_", " ") for c in clss))}</div>'
+        f"<div><strong>{esc(dom.title())}:</strong> {esc(', '.join(c.replace('_', ' ') for c in clss))}</div>"
         for dom, clss in domains_map.items()
     )
     st.markdown(
-        '<div role="note" aria-label="Trained dataset scope disclaimer" class="scope-banner">'
-        '<div class="scope-head">'
-        '<p class="scope-title">⚠ Scope Disclaimer: Trained models cover ONLY specific dataset classes — not all objects.</p>'
-        f'<span class="scope-badge">Trained Dataset Only · {total_classes} Classes</span>'
-        '</div>'
-        '<div class="scope-grid">'
-        '<div class="scope-col scope-col-in">'
-        f'<div class="scope-col-label">✓ Trained Dataset Classes ({len(domains_map)} Domains · {total_classes} Classes)</div>'
-        f'<div class="scope-list">{trained_rows}</div>'
-        '</div>'
-        '<div class="scope-col scope-col-out">'
-        '<div class="scope-col-label">✕ Not In Trained Dataset (Unsupported)</div>'
-        '<div class="scope-list">'
-        '<div>People, cars, buildings, rooms, documents, screenshots, cooked food, and any unlisted animal, plant, or fruit (e.g. strawberry, papaya, watermelon).</div>'
-        '<div><strong>Open-world distinction:</strong> outside objects are NOT recognized by the trained models — only <em>OpenCLIP Zero-Shot</em> provides exploratory guesses.</div>'
-        '</div>'
-        '</div>'
-        '</div>'
-        '<p class="scope-note">Uploading outside objects may still trigger a forced guess from the trained models. '
-        'Roads and crops results are automated estimates on dataset photos (PlantVillage lab leaves &amp; RDD2022 frames), '
-        'not professional inspections or agronomic diagnoses.</p>'
-        '</div>',
+        '<div role="note" aria-label="What to upload and model scope" class="scope-strip">'
+        "<details><summary>"
+        '<span class="scope-tag">Upload Guide</span>'
+        f"<span><strong>Best accuracy:</strong> {total_classes} trained classes ({esc(summary_counts)}). "
+        "<strong>Everything else:</strong> answered by Open-World Zero-Shot (95+ labels · switch to SigLIP 2 for sharpest results).</span>"
+        '<span class="scope-toggle">See exact list</span>'
+        "</summary>"
+        '<div class="scope-body">'
+        f"<div>{trained_rows}</div>"
+        "<div><strong>How predictions are labeled:</strong> photos matching the 19 classes above use our calibrated dataset heads "
+        "(<em>Trained Dataset Match</em>). Unlisted objects — people, cars, food, rooms, exotic fruits, wildlife, documents — "
+        "are labeled <em>Open-World Zero-Shot</em> so you always know which engine answered. "
+        "Roads &amp; crops results are automated estimates, not professional inspections or diagnoses.</div>"
+        "</div></details></div>",
         unsafe_allow_html=True,
     )
 
 STATUS_COLORS: Dict[str, str] = {
-    "unreviewed": "#64748B",
-    "accepted": "#34D399",
-    "corrected": "#38BDF8",
-    "rejected": "#F87171",
-    "retrain_candidate": "#F59E0B",
+    "unreviewed": "#8B8376",
+    "accepted": "#2E6B56",
+    "corrected": "#C25E3A",
+    "rejected": "#A63A3A",
+    "retrain_candidate": "#A86412",
 }
 
-st.set_page_config(page_title="Aperture Vision", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="FieldLens", layout="wide", initial_sidebar_state="expanded")
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
@@ -190,7 +183,7 @@ def render_luminance_histogram_svg(rgb_u8: np.ndarray) -> str:
     hist, _ = np.histogram(lum, bins=24, range=(0.0, 256.0))
     mx = max(1, int(hist.max()))
     rects = "".join(
-        f'<rect x="{i * 10 + 1}" y="{48 - max(2.0, (float(v) / mx) * 44.0):.1f}" width="8" height="{max(2.0, (float(v) / mx) * 44.0):.1f}" rx="1.5" fill="#38BDF8" fill-opacity="0.82"/>'
+        f'<rect x="{i * 10 + 1}" y="{48 - max(2.0, (float(v) / mx) * 44.0):.1f}" width="8" height="{max(2.0, (float(v) / mx) * 44.0):.1f}" rx="1.5" fill="#C25E3A" fill-opacity="0.82"/>'
         for i, v in enumerate(hist)
     )
     mean_l = int(round(float(lum.mean())))
@@ -223,7 +216,7 @@ def render_status_bar_svg(status_counts: Dict[str, int], total: int) -> str:
         col = STATUS_COLORS[key]
         segs.append(f'<rect x="{x:.1f}" y="2" width="{w:.1f}" height="14" fill="{col}"/>')
         legend.append(
-            f'<span style="display:inline-flex;align-items:center;gap:0.3rem;margin-right:0.9rem;font-size:0.78rem;color:#CBD5E1;">'
+            f'<span style="display:inline-flex;align-items:center;gap:0.3rem;margin-right:0.9rem;font-size:0.78rem;color:#3A3630;">'
             f'<span style="display:inline-block;inline-size:9px;block-size:9px;border-radius:2px;background:{col};"></span>'
             f"{esc(label)} ({cnt})</span>"
         )
@@ -243,7 +236,7 @@ def render_reliability_svg(bins: List[Dict[str, float]], title: str) -> str:
     w, h, pad = 260, 175, 28
     plot_w, plot_h = w - 2 * pad, h - 2 * pad
     elems = [
-        f'<line x1="{pad}" y1="{h - pad}" x2="{w - pad}" y2="{pad}" stroke="#64748B" stroke-dasharray="4 3" stroke-width="1"/>'
+        f'<line x1="{pad}" y1="{h - pad}" x2="{w - pad}" y2="{pad}" stroke="#B8AE9D" stroke-dasharray="4 3" stroke-width="1"/>'
     ]
     pts = []
     for b in bins:
@@ -252,18 +245,18 @@ def render_reliability_svg(bins: List[Dict[str, float]], title: str) -> str:
         cx = pad + float(b["avg_confidence"]) * plot_w
         cy = (h - pad) - float(b["accuracy"]) * plot_h
         r = min(7.0, max(2.8, 2.0 + (b["count"] ** 0.35)))
-        elems.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="#38BDF8" fill-opacity="0.9"/>')
+        elems.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="#2E6B56" fill-opacity="0.9"/>')
         pts.append(f"{cx:.1f},{cy:.1f}")
     if len(pts) >= 2:
-        elems.insert(1, f'<polyline fill="none" stroke="#7DD3FC" stroke-width="1.6" points="{" ".join(pts)}"/>')
+        elems.insert(1, f'<polyline fill="none" stroke="#2E6B56" stroke-width="1.8" points="{" ".join(pts)}"/>')
     return (
         f'<div class="chart-box">'
         f'<div class="chart-title"><span>{esc(title)}</span><span>Diagonal = ideal</span></div>'
         f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:190px;display:block;" role="img" aria-label="Reliability diagram">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="rgba(255,255,255,0.12)"/>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E4DDD1"/>'
         f'{"".join(elems)}'
-        f'<text x="{w / 2}" y="{h - 6}" fill="#98A2B3" font-size="9" text-anchor="middle">Mean confidence</text>'
-        f'<text x="10" y="{h / 2}" fill="#98A2B3" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Accuracy</text>'
+        f'<text x="{w / 2}" y="{h - 6}" fill="#645E55" font-size="9" text-anchor="middle">Mean confidence</text>'
+        f'<text x="10" y="{h / 2}" fill="#645E55" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Accuracy</text>'
         f"</svg></div>"
     )
 
@@ -279,10 +272,10 @@ def render_risk_coverage_svg(curve: List[Dict[str, float]], title: str) -> str:
         f'<div class="chart-box">'
         f'<div class="chart-title"><span>{esc(title)}</span><span>Max err {max_err * 100:.1f}%</span></div>'
         f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:190px;display:block;" role="img" aria-label="Risk-coverage curve">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="rgba(255,255,255,0.12)"/>'
-        f'<polyline fill="none" stroke="#F59E0B" stroke-width="2" points="{" ".join(pts)}"/>'
-        f'<text x="{w / 2}" y="{h - 6}" fill="#98A2B3" font-size="9" text-anchor="middle">Coverage</text>'
-        f'<text x="10" y="{h / 2}" fill="#98A2B3" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Error rate</text>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E4DDD1"/>'
+        f'<polyline fill="none" stroke="#C25E3A" stroke-width="2" points="{" ".join(pts)}"/>'
+        f'<text x="{w / 2}" y="{h - 6}" fill="#645E55" font-size="9" text-anchor="middle">Coverage</text>'
+        f'<text x="10" y="{h / 2}" fill="#645E55" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Error rate</text>'
         f"</svg></div>"
     )
 
@@ -295,9 +288,9 @@ def render_bar_svg(counts: Dict[str, int], title: str) -> str:
     row_h = 24
     h = len(items) * row_h + 10
     rows = "".join(
-        f'<text x="0" y="{6 + i * row_h + 14}" fill="#CBD5E1" font-size="10.5">{esc(lbl)}</text>'
-        f'<rect x="120" y="{6 + i * row_h + 4}" width="{max(3.0, (cnt / mx) * 195.0):.1f}" height="12" rx="3" fill="#38BDF8" fill-opacity="0.86"/>'
-        f'<text x="{127 + max(3.0, (cnt / mx) * 195.0):.1f}" y="{6 + i * row_h + 14}" fill="#98A2B3" font-size="10">{cnt}</text>'
+        f'<text x="0" y="{6 + i * row_h + 14}" fill="#3A3630" font-size="10.5">{esc(lbl)}</text>'
+        f'<rect x="120" y="{6 + i * row_h + 4}" width="{max(3.0, (cnt / mx) * 195.0):.1f}" height="12" rx="3" fill="#C25E3A" fill-opacity="0.86"/>'
+        f'<text x="{127 + max(3.0, (cnt / mx) * 195.0):.1f}" y="{6 + i * row_h + 14}" fill="#645E55" font-size="10">{cnt}</text>'
         for i, (lbl, cnt) in enumerate(items)
     )
     return (
@@ -308,34 +301,127 @@ def render_bar_svg(counts: Dict[str, int], title: str) -> str:
     )
 
 
-def render_ready_landing(trained_metrics: Optional[dict], track_summary: dict) -> Optional[Tuple[str, str]]:
-    """Pixel-aligned equal-height CSS Grid landing (zero model loading until user acts)."""
+def render_threshold_sim_svg(curve: List[Dict[str, float]], active_pt: Dict[str, float], title: str) -> str:
+    """Interactive risk-coverage SVG highlighting the user-selected confidence threshold."""
+    if not curve:
+        return ""
+    valid = [p for p in curve if int(p.get("count", 0)) > 0] or curve
+    w, h, pad = 320, 175, 28
+    plot_w, plot_h = w - 2 * pad, h - 2 * pad
+    max_err = max(0.05, max(float(p["error_rate"]) for p in valid))
+    pts = [
+        f'{pad + float(p["coverage"]) * plot_w:.1f},{(h - pad) - (float(p["error_rate"]) / max_err) * plot_h:.1f}'
+        for p in valid
+    ]
+    ax = pad + float(active_pt["coverage"]) * plot_w
+    ay = (h - pad) - (float(active_pt["error_rate"]) / max_err) * plot_h
+    return (
+        f'<div class="chart-box">'
+        f'<div class="chart-title"><span>{esc(title)}</span><span>Threshold {float(active_pt["threshold"]):.2f}</span></div>'
+        f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:195px;display:block;" role="img" aria-label="Interactive risk-coverage curve">'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#E4DDD1"/>'
+        f'<line x1="{ax:.1f}" y1="{pad}" x2="{ax:.1f}" y2="{h - pad}" stroke="#2E6B56" stroke-dasharray="3 3" stroke-opacity="0.7" stroke-width="1.2"/>'
+        f'<polyline fill="none" stroke="#C25E3A" stroke-width="2.2" points="{" ".join(pts)}"/>'
+        f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="5.5" fill="#2E6B56" stroke="#FFFFFF" stroke-width="1.8"/>'
+        f'<text x="{w / 2}" y="{h - 6}" fill="#645E55" font-size="9" text-anchor="middle">Coverage (% images answered)</text>'
+        f'<text x="10" y="{h / 2}" fill="#645E55" font-size="9" text-anchor="middle" transform="rotate(-90 10 {h / 2})">Error rate</text>'
+        f"</svg></div>"
+    )
+
+
+def render_mystery_quiz(trained_metrics: Optional[dict]) -> Optional[Tuple[str, str]]:
+    """Interactive spot-the-class quiz using real dataset preview images (zero model load)."""
+    pool: List[Tuple[str, str, Path]] = []
+    domains_data = (trained_metrics or {}).get("domains", {})
+    for dom in ("animals", "fruits", "crops", "roads"):
+        for cname in DEFAULT_TRAINED_CLASSES[dom]:
+            p = PROJECT_ROOT / "samples" / "classes" / dom / f"{cname}.jpg"
+            if p.exists():
+                pool.append((dom, cname, p))
+    if len(pool) < 4:
+        return None
+
+    if "quiz_round" not in st.session_state:
+        st.session_state["quiz_round"] = 0
+        st.session_state["quiz_score"] = 0
+        st.session_state["quiz_total"] = 0
+        st.session_state["quiz_answered"] = None
+
+    rnd = int(st.session_state["quiz_round"])
+    rng = random.Random(101 + rnd * 17)
+    target_dom, target_cls, target_path = pool[rnd % len(pool)]
+    distractors = [c for d, c, _ in pool if c != target_cls]
+    options = sorted(rng.sample(distractors, 3) + [target_cls])
+
+    f1_txt = "—"
+    for pc in domains_data.get(target_dom, {}).get("per_class", []):
+        if str(pc.get("class_name")) == target_cls:
+            f1_txt = f"{float(pc['f1']) * 100:.0f}%"
+            break
+
     st.markdown(
-        '<div class="section-hd"><h4>Quick Test Samples</h4>'
-        "<span>Loads models on click · all 5 originate from train split (upload your own photo for unseen tests)</span></div>",
+        '<div class="section-hd"><h4>Spot the Class</h4>'
+        f'<span class="quiz-score">Score {st.session_state["quiz_score"]} / {st.session_state["quiz_total"]}</span></div>',
         unsafe_allow_html=True,
     )
-    sample_cards_html = []
-    for lbl, sub, path in SAMPLE_GALLERY:
-        uri = thumb_data_uri(str(path), (360, 270))
-        img_tag = f'<img src="{uri}" alt="{esc(lbl)} sample">' if uri else ""
-        sample_cards_html.append(
-            f'<article class="media-card">{img_tag}'
-            f'<div class="media-body"><div class="media-title">{esc(lbl)}</div>'
-            f'<div class="media-meta">{esc(sub)}</div></div></article>'
+    ql, qr = st.columns([0.95, 1.35], gap="large", vertical_alignment="center")
+    with ql:
+        st.image(str(target_path), caption=f"Mystery photo · {target_dom.title()} domain", width="stretch")
+    inspect_click: Optional[Tuple[str, str]] = None
+    with qr:
+        st.markdown(
+            '<div class="quiz-box">'
+            '<div class="eyebrow">Quick Challenge · Beat the Classifier</div>'
+            '<p style="margin:0 0 0.7rem 0;font-size:0.9rem;color:#3A3630;">'
+            "Pick the label you think matches this photo before running the model.</p></div>",
+            unsafe_allow_html=True,
         )
-    st.markdown(f'<div class="grid-5">{"".join(sample_cards_html)}</div>', unsafe_allow_html=True)
+        ans = st.session_state.get("quiz_answered")
+        opt_cols = st.columns(2, gap="small")
+        for idx, opt in enumerate(options):
+            label = opt.replace("_", " ")
+            if opt_cols[idx % 2].button(label, key=f"quiz_opt_{rnd}_{opt}", width="stretch", disabled=ans is not None):
+                st.session_state["quiz_answered"] = opt
+                st.session_state["quiz_total"] += 1
+                if opt == target_cls:
+                    st.session_state["quiz_score"] += 1
+                st.rerun()
 
-    clicked: Optional[Tuple[str, str]] = None
-    btn_cols = st.columns(len(SAMPLE_GALLERY), gap="small")
-    for i, (lbl, _sub, path) in enumerate(SAMPLE_GALLERY):
-        if btn_cols[i].button(f"Run {lbl}", key=f"qs_{lbl}", width="stretch"):
-            clicked = (lbl, str(path))
+        if ans is not None:
+            clean_target = target_cls.replace("_", " ")
+            if ans == target_cls:
+                st.success(f"Spot on — **{clean_target}**. Model test F1 on this class is **{f1_txt}**.")
+            else:
+                st.warning(f"Close! It's **{clean_target}** (you picked {ans.replace('_', ' ')}). Model test F1 is **{f1_txt}**.")
+            ac1, ac2 = st.columns(2, gap="small")
+            if ac1.button("Next photo", key=f"quiz_next_{rnd}", width="stretch"):
+                st.session_state["quiz_round"] = rnd + 1
+                st.session_state["quiz_answered"] = None
+                st.rerun()
+            if ac2.button("Inspect with FieldLens", key=f"quiz_inspect_{rnd}", width="stretch"):
+                inspect_click = (clean_target, str(target_path))
+    return inspect_click
 
-    # Equal-height 4-column Domain Cards inside ONE grid container
+
+def render_ready_landing(trained_metrics: Optional[dict], track_summary: dict) -> Optional[Tuple[str, str]]:
+    """Balanced studio landing with interactive explorer, threshold simulator, and samples below."""
+    # 0. Clear visual "What to upload" two-card distinction (zero bloat)
     st.markdown(
-        '<div class="section-hd"><h4>Trained Domains &amp; Held-Out Performance</h4>'
-        "<span>Identical leak-free manifest splits · winning heads selected by validation macro-F1</span></div>",
+        '<div class="grid-2">'
+        '<div class="guide-card"><div class="guide-k guide-k-ok">Calibrated 19-Class Models</div>'
+        '<p class="guide-text">Best precision for <strong>Animals</strong> (10), <strong>Fruits</strong> (Apple, Banana, Mango, Orange), '
+        '<strong>Crops</strong> (Healthy / Diseased leaves), and <strong>Roads</strong> (Cracks, Normal, Potholes).</p></div>'
+        '<div class="guide-card"><div class="guide-k guide-k-open">Open-World Mode · 95+ Labels</div>'
+        '<p class="guide-text">People, cars, food, drinks, wildlife, exotic fruits, plants, rooms, or documents. '
+        'Pick <strong>SigLIP 2 Base</strong> in the sidebar for sharpest real-world answers.</p></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    # 1. Domain performance overview (equal-height 4-column grid)
+    st.markdown(
+        '<div class="section-hd"><h4>Trained Domains</h4>'
+        "<span>Held-out test accuracy on leak-free manifest splits</span></div>",
         unsafe_allow_html=True,
     )
     dom_cards = []
@@ -365,23 +451,140 @@ def render_ready_landing(trained_metrics: Optional[dict], track_summary: dict) -
         )
     st.markdown(f'<div class="grid-4">{"".join(dom_cards)}</div>', unsafe_allow_html=True)
 
-    # Equal-height 3-column Architecture & Live Tracker Snapshot
+    # 2. Interactive Explorer & Confidence Threshold Simulator (zero model load)
+    domains_data = (trained_metrics or {}).get("domains", {})
+    if domains_data:
+        st.markdown(
+            '<div class="section-hd"><h4>Interactive Lab</h4>'
+            "<span>Explore every trained class and test how confidence gating trades coverage for accuracy</span></div>",
+            unsafe_allow_html=True,
+        )
+        pick_key = st.radio(
+            "Explore domain",
+            ["animals", "fruits", "crops", "roads"],
+            format_func=lambda k: f"{k.title()} ({len(domains_data.get(k, {}).get('classes', []))})",
+            horizontal=True,
+            key="landing_dom_pick",
+            label_visibility="collapsed",
+        )
+        dm = domains_data.get(pick_key, {})
+        left_col, right_col = st.columns([1.22, 1.0], gap="large")
+
+        with left_col:
+            sb = dm.get("shortcut_baselines", {})
+            best_sb_lbl, best_sb_val = "Chance", float(sb.get("chance", 0.0))
+            for sk, sl in [("metadata_only", "Metadata"), ("image_size_only", "Image size"), ("mean_rgb_only", "Mean RGB")]:
+                val = float(sb.get(sk, 0.0))
+                if val > best_sb_val:
+                    best_sb_lbl, best_sb_val = sl, val
+            model_acc = float(dm.get("test_accuracy", 0.0))
+            st.markdown(
+                '<div class="card">'
+                f'<div class="eyebrow">{esc(pick_key.title())} · Model vs. Strongest Shortcut Baseline</div>'
+                '<div class="vs-row">'
+                f'<span class="vs-label">{esc(dm.get("winner", "Model"))}</span>'
+                f'<div class="vs-track"><div class="vs-fill-model" style="width:{model_acc * 100:.1f}%"></div></div>'
+                f'<span class="vs-pct">{model_acc * 100:.1f}%</span>'
+                "</div>"
+                '<div class="vs-row">'
+                f'<span class="vs-label">{esc(best_sb_lbl)}</span>'
+                f'<div class="vs-track"><div class="vs-fill-short" style="width:{best_sb_val * 100:.1f}%"></div></div>'
+                f'<span class="vs-pct">{best_sb_val * 100:.1f}%</span>'
+                "</div>"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
+            f1_by_cls = {str(p["class_name"]): float(p["f1"]) for p in dm.get("per_class", [])}
+            cls_cards = []
+            for cname in dm.get("classes", []):
+                img_path = PROJECT_ROOT / "samples" / "classes" / pick_key / f"{cname}.jpg"
+                uri = thumb_data_uri(str(img_path), (240, 180))
+                img_tag = f'<img src="{uri}" alt="{esc(cname)}">' if uri else ""
+                f1_txt = f"{f1_by_cls[cname] * 100:.0f}%" if cname in f1_by_cls else "—"
+                cls_cards.append(
+                    f'<div class="mini-card">{img_tag}'
+                    f'<div class="mini-meta"><span>{esc(cname.replace("_", " "))}</span>'
+                    f'<span class="mini-f1">{esc(f1_txt)}</span></div></div>'
+                )
+            st.markdown(
+                f'<div class="eyebrow" style="margin-top:0.2rem;">Class Reference &amp; Per-Class Test F1</div>'
+                f'<div class="mini-grid">{"".join(cls_cards)}</div>',
+                unsafe_allow_html=True,
+            )
+
+        with right_col:
+            rc_curve = [p for p in dm.get("risk_coverage", []) if int(p.get("count", 0)) > 0]
+            if rc_curve:
+                thr = st.slider(
+                    "Abstain when top confidence is below",
+                    min_value=0.0,
+                    max_value=0.95,
+                    value=0.60,
+                    step=0.05,
+                    key=f"landing_thr_{pick_key}",
+                )
+                active_pt = min(rc_curve, key=lambda p: abs(float(p["threshold"]) - thr))
+                n_total = int(dm.get("n_test", active_pt["count"]))
+                n_kept = int(active_pt["count"])
+                n_abstain = max(0, n_total - n_kept)
+                acc_kept = (1.0 - float(active_pt["error_rate"])) * 100.0
+                st.markdown(
+                    render_threshold_sim_svg(dm.get("risk_coverage", []), active_pt, f"Confidence Gate · {pick_key.title()}"),
+                    unsafe_allow_html=True,
+                )
+                st.markdown(
+                    '<div class="grid-3">'
+                    f'<div class="kpi"><div class="kpi-k">Coverage</div><div class="kpi-v">{float(active_pt["coverage"]) * 100:.1f}%</div><div class="kpi-sub">{n_kept}/{n_total} test imgs</div></div>'
+                    f'<div class="kpi"><div class="kpi-k">Accuracy</div><div class="kpi-v">{acc_kept:.1f}%</div><div class="kpi-sub">On kept images</div></div>'
+                    f'<div class="kpi"><div class="kpi-k">Abstained</div><div class="kpi-v">{n_abstain}</div><div class="kpi-sub">Deferred to review</div></div>'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+
+    # 2b. Interactive photo quiz (zero model download)
+    quiz_click = render_mystery_quiz(trained_metrics)
+
+    # 3. Quick Test Samples (moved below interactive overview)
+    st.markdown(
+        '<div class="section-hd"><h4>Quick Test Samples</h4>'
+        "<span>Models load on click · samples come from the train split (upload your own image for unseen tests)</span></div>",
+        unsafe_allow_html=True,
+    )
+    sample_cards_html = []
+    for lbl, sub, path in SAMPLE_GALLERY:
+        uri = thumb_data_uri(str(path), (360, 270))
+        img_tag = f'<img src="{uri}" alt="{esc(lbl)} sample">' if uri else ""
+        sample_cards_html.append(
+            f'<article class="media-card">{img_tag}'
+            f'<div class="media-body"><div class="media-title">{esc(lbl)}</div>'
+            f'<div class="media-meta">{esc(sub)}</div></div></article>'
+        )
+    st.markdown(f'<div class="grid-5">{"".join(sample_cards_html)}</div>', unsafe_allow_html=True)
+
+    clicked: Optional[Tuple[str, str]] = None
+    btn_cols = st.columns(len(SAMPLE_GALLERY), gap="small")
+    for i, (lbl, _sub, path) in enumerate(SAMPLE_GALLERY):
+        if btn_cols[i].button(f"Run {lbl}", key=f"qs_{lbl}", width="stretch"):
+            clicked = (lbl, str(path))
+
+    # 4. Architecture & Tracker snapshot
     agr = f"{track_summary['agreement_rate'] * 100:.0f}%" if track_summary["agreement_rate"] is not None else "—"
     st.markdown(
         '<div class="grid-3">'
-        '<div class="info-card"><div class="info-num">01 · DUAL ENCODER</div>'
-        '<div class="info-title">OpenCLIP + ConvNeXt Fusion</div>'
-        '<p class="info-desc">Combines 512-d semantics with 1024-d spatial features and keeps zero-shot, trained-head, and ImageNet scales strictly separated.</p></div>'
+        '<div class="info-card"><div class="info-num">01 · TWO ENGINES</div>'
+        '<div class="info-title">Trained Heads + SigLIP / CLIP</div>'
+        '<p class="info-desc">Uses calibrated dataset heads for in-scope classes and automatically routes unlisted objects to 95+ open-world labels.</p></div>'
         '<div class="info-card"><div class="info-num">02 · EXPLAINABILITY</div>'
         '<div class="info-title">Grad-CAM++ &amp; Retrieval</div>'
-        '<p class="info-desc">Inspect activation maps across top-5 ImageNet classes plus the 5 nearest training-split neighbors with exact cosine similarity.</p></div>'
+        '<p class="info-desc">Inspect activation maps across top-5 ImageNet classes plus the 5 nearest training-split neighbors by cosine similarity.</p></div>'
         f'<div class="info-card"><div class="info-num">03 · LIVE TRACKER</div>'
         f'<div class="info-title">{track_summary["total_logged"]} Runs Logged · {esc(agr)} Agreement</div>'
-        f'<p class="info-desc">{track_summary["reviewed_count"]} reviewed · {track_summary["retrain_count"]} queued for retraining · {track_summary["ood_count"]} OOD flags stored locally in SQLite.</p></div>'
+        f'<p class="info-desc">{track_summary["reviewed_count"]} reviewed · {track_summary["retrain_count"]} queued for retraining · {track_summary["ood_count"]} OOD flags in SQLite.</p></div>'
         "</div>",
         unsafe_allow_html=True,
     )
-    return clicked
+    return clicked or quiz_click
 
 
 def render_studio_result(
@@ -438,21 +641,26 @@ def render_studio_result(
         st.markdown(render_luminance_histogram_svg(cropped_rgb), unsafe_allow_html=True)
 
     with col_deck:
-        badge = (
-            '<span class="pill-warn">Uncertain (&lt; 60%)</span>'
-            if result.is_uncertain
-            else '<span class="pill-ok">High-confidence match</span>'
-        )
+        if result.verdict_kind == "trained_match":
+            badge = '<span class="pill-ok">Trained dataset match</span>'
+            hero_cls = "card-hero card-hero-trained"
+        elif result.verdict_kind == "open_world":
+            badge = '<span class="pill-info">Open-world zero-shot (outside 19 classes)</span>' if result.open_world_outside_trained else '<span class="pill-info">Zero-shot answer</span>'
+            hero_cls = "card-hero"
+        else:
+            badge = '<span class="pill-warn">Uncertain · low confidence</span>'
+            hero_cls = "card-hero card-hero-uncertain"
         ood_pill = (
             f'<span class="pill-warn">OOD dist {result.trained_ood_distance:.3f}</span>'
             if result.trained_is_ood and result.trained_ood_distance is not None
             else ""
         )
+        sig_note = f" · SigLIP match {result.siglip_max_sigmoid * 100:.0f}%" if result.siglip_max_sigmoid is not None else ""
         st.markdown(
-            f'<div class="card-hero">'
+            f'<div class="{hero_cls}">'
             f'<div class="eyebrow">{esc(result.primary_source)} · {esc(result.domain_mode)}</div>'
             f'<div class="verdict">{esc(result.primary_label.title())}</div>'
-            f'<div class="meta-line">{result.primary_confidence * 100:.1f}% · Entropy {result.clip_entropy_norm:.2f} · Total {result.latency.total_ms:.0f} ms</div>'
+            f'<div class="meta-line">{result.primary_confidence * 100:.1f}%{esc(sig_note)} · Entropy {result.clip_entropy_norm:.2f} · Total {result.latency.total_ms:.0f} ms</div>'
             f"{badge}{ood_pill}"
             f"</div>",
             unsafe_allow_html=True,
@@ -466,7 +674,7 @@ def render_studio_result(
                 st.markdown(
                     f'<div class="ref-strip"><img src="{ref_uri}" alt="Reference sample">'
                     f'<div><div class="eyebrow" style="margin:0;">Dataset Reference</div>'
-                    f'<div style="font-size:0.84rem;color:#E2E8F0;"><code>{esc(result.reference_image_path)}</code></div></div></div>',
+                    f'<div style="font-size:0.84rem;color:#3A3630;"><code>{esc(result.reference_image_path)}</code></div></div></div>',
                     unsafe_allow_html=True,
                 )
 
@@ -592,7 +800,7 @@ def render_tracker_tab() -> None:
         st.markdown(
             '<div class="card">'
             '<div class="eyebrow">No tracked runs yet</div>'
-            "<p style='margin:0.2rem 0 0 0;color:#CBD5E1;font-size:0.9rem;'>"
+            "<p style='margin:0.2rem 0 0 0;color:#645E55;font-size:0.9rem;'>"
             "Analyze an image in <strong>Studio</strong> and click <strong>Save to Tracker</strong> "
             "(or enable <strong>Auto-log runs to Tracker</strong> in the sidebar), or run a batch in the <strong>Batch</strong> tab. "
             "Every prediction is stored locally in <code>data/history.sqlite3</code> (gitignored) — corrections are never auto-ingested into training.</p></div>",
@@ -614,8 +822,8 @@ def render_tracker_tab() -> None:
         pill_cls = "pill-ok" if st_name == "accepted" else ("pill-warn" if st_name in ("retrain_candidate", "unreviewed") else ("pill-bad" if st_name == "rejected" else "pill-info"))
         act_rows.append(
             f'<div class="activity-row">'
-            f'<div><strong>#{r["id"]} · {esc(r["filename"])}</strong><br/><span style="color:#98A2B3;font-size:0.78rem;">{esc(r["primary_label"])} ({r["primary_confidence"]*100:.1f}%) · {esc(str(r["created_at"])[:16].replace("T"," "))} UTC</span></div>'
-            f'<span style="color:#CBD5E1;font-size:0.8rem;">{esc(r["human_label"] or "—")}</span>'
+            f'<div><strong>#{r["id"]} · {esc(r["filename"])}</strong><br/><span style="color:#645E55;font-size:0.78rem;">{esc(r["primary_label"])} ({r["primary_confidence"]*100:.1f}%) · {esc(str(r["created_at"])[:16].replace("T"," "))} UTC</span></div>'
+            f'<span style="color:#3A3630;font-size:0.8rem;">{esc(r["human_label"] or "—")}</span>'
             f'<span class="{pill_cls}" style="margin:0;">{esc(st_name)}</span>'
             f"</div>"
         )
@@ -644,8 +852,8 @@ def render_tracker_tab() -> None:
             unsafe_allow_html=True,
         )
         dl1, dl2 = st.columns(2, gap="small")
-        dl1.download_button("Export CSV", export_history_csv(hist_rows), "aperture_tracker.csv", "text/csv", width="stretch")
-        dl2.download_button("Export JSON", json.dumps(hist_rows, indent=2), "aperture_tracker.json", "application/json", width="stretch")
+        dl1.download_button("Export CSV", export_history_csv(hist_rows), "fieldlens_tracker.csv", "text/csv", width="stretch")
+        dl2.download_button("Export JSON", json.dumps(hist_rows, indent=2), "fieldlens_tracker.json", "application/json", width="stretch")
 
         st.markdown('<div class="section-hd"><h4>Review or Correct Record</h4><span>Never auto-ingested into training</span></div>', unsafe_allow_html=True)
         pick_id = st.selectbox("Record ID", [int(r["id"]) for r in hist_rows])
@@ -830,7 +1038,7 @@ def render_models_tab(
             for bv in cnn_benchmark["domains"][pick_dom].values():
                 auc = f"{bv['roc_auc']:.4f}" if bv.get("roc_auc") is not None else "n/a"
                 b_rows.append(
-                    f"<tr><td><strong>{esc(bv['label'])}</strong><br/><span style='color:#98A2B3;font-size:0.74rem;'>{bv['params']/1e6:.1f}M · {bv['fp32_size_mb']:.1f} MB</span></td>"
+                    f"<tr><td><strong>{esc(bv['label'])}</strong><br/><span style='color:#645E55;font-size:0.74rem;'>{bv['params']/1e6:.1f}M · {bv['fp32_size_mb']:.1f} MB</span></td>"
                     f"<td><span class='inline-bar-bg'><span class='inline-bar-fg' style='width:{bv['test_accuracy'] * 100:.1f}%'></span></span>{bv['test_accuracy'] * 100:.1f}%</td>"
                     f"<td class='num'>{bv['test_macro_f1'] * 100:.1f}%</td><td class='num'>{bv['weighted_f1'] * 100:.1f}%</td>"
                     f"<td class='num'>{esc(auc)}</td><td class='num'>{bv['ece_calibrated']:.4f}</td>"
@@ -859,7 +1067,7 @@ def render_models_tab(
                 hdr = "".join(f"<th class='cm-cell'>{esc(c.replace('_', ' '))}</th>" for c in classes)
                 b_rows = "".join(
                     f"<tr><th scope='row'>{esc(classes[ri].replace('_', ' '))}</th>"
-                    + "".join(f"<td class='cm-cell' style='background:rgba(56,189,248,{0.06 + 0.56 * (v / row_max):.2f});'>{v}</td>" for v in row)
+                    + "".join(f"<td class='cm-cell' style='background:rgba(194,94,58,{0.06 + 0.44 * (v / row_max):.2f});'>{v}</td>" for v in row)
                     + "</tr>"
                     for ri, row in enumerate(cm)
                 )
@@ -985,8 +1193,8 @@ def render_batch_tab(
         w.writeheader()
         w.writerows(rows)
         c1, c2, c3 = st.columns(3, gap="small")
-        c1.download_button("Download CSV", buf.getvalue(), "aperture_batch.csv", "text/csv", width="stretch")
-        c2.download_button("Download JSON", json.dumps(rows, indent=2), "aperture_batch.json", "application/json", width="stretch")
+        c1.download_button("Download CSV", buf.getvalue(), "fieldlens_batch.csv", "text/csv", width="stretch")
+        c2.download_button("Download JSON", json.dumps(rows, indent=2), "fieldlens_batch.json", "application/json", width="stretch")
         if c3.button("Log all to Tracker", width="stretch"):
             for r in rows:
                 if r["source"] != "error":
@@ -1020,7 +1228,7 @@ def main() -> None:
 
     with st.sidebar:
         st.markdown("### Models")
-        clip_label = st.selectbox("OpenCLIP Zero-Shot", list(OPENCLIP_CHOICES.keys()), index=0)
+        clip_label = st.selectbox("Vision-Language Model", list(OPENCLIP_CHOICES.keys()), index=0)
         clip_model_name, clip_pretrained = OPENCLIP_CHOICES[clip_label]
         backbone_label = st.selectbox("Attribution Backbone", list(BACKBONE_CHOICES.keys()), index=0)
         backbone_id, input_size = BACKBONE_CHOICES[backbone_label]
@@ -1045,11 +1253,15 @@ def main() -> None:
 
     probe_count = len(list((PROJECT_ROOT / "models" / "classifiers").glob("*.npz")))
     model_chip = "Idle" if st.session_state["active_result"] is None else "Active"
+    brand_svg = (
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/><circle cx="11" cy="11" r="2.5"/></svg>'
+    )
     st.markdown(
         f'<div class="app-bar">'
-        f'<div class="brand-group"><div class="brand-mark">A</div>'
-        f'<div><h1 class="app-title">Aperture Vision</h1>'
-        f'<p class="app-sub">Visual inspection, calibration, explainability, and run tracking</p></div></div>'
+        f'<div class="brand-group"><div class="brand-mark">{brand_svg}</div>'
+        f'<div><h1 class="app-title">FieldLens</h1>'
+        f'<p class="app-sub">Identify anything with SigLIP / OpenCLIP, or inspect 19 calibrated dataset classes</p></div></div>'
         f'<div class="chip-row">'
         f'<span class="chip chip-live">● {esc(dev_text)}</span>'
         f'<span class="chip">{probe_count} models</span>'
