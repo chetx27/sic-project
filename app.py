@@ -44,6 +44,7 @@ from fieldlens.active_learning import (
 )
 from fieldlens.blind_spots import compute_blind_spot_insights
 from fieldlens.components import (
+    render_background_ripple_effect,
     render_copy_button,
     render_hero_experience,
     render_nav_pill,
@@ -1462,14 +1463,8 @@ def render_explore_page(tax: Taxonomy, trained_metrics: Optional[dict]) -> None:
 
 def render_how_page(shortcut_metrics: Optional[dict]) -> None:
     """Decision-flow walkthrough, 5-outcome semantics, and real scenario simulator (distinct from Models)."""
-    st.markdown(
-        '<div class="page-head"><div>'
-        '<div class="page-eyebrow">System Walkthrough · Decision Logic</div>'
-        '<h1 class="page-title">From pixels to <em>honest answers</em>.</h1>'
-        '<p class="page-sub">How FieldLens decides between specialist classification, open-world matching, disagreement warnings, and saying "I am not sure." For benchmark accuracy and dataset audits, open Models.</p>'
-        "</div></div>",
-        unsafe_allow_html=True,
-    )
+    render_background_ripple_effect(key="how_ripple_hero")
+    st.markdown('<div class="v-gap"></div>', unsafe_allow_html=True)
 
     # Custom SVG Decision Flow Diagram
     flow_svg = (
