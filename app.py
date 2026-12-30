@@ -1266,24 +1266,6 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
             if bcols[i].button(f"Inspect {lbl}", key=f"qs_{lbl}", width="stretch"):
                 st.session_state["selected_sample"] = (lbl, str(path))
                 st.rerun()
-
-        st.markdown(
-            '<div class="section-bar" style="margin-top:2.1rem;">'
-            '<h4>Upload &amp; Check For Yourself</h4>'
-            '<span>Interactive split-flap board · cycle or type any message</span></div>',
-            unsafe_allow_html=True,
-        )
-        render_text_flipping_board(
-            messages=[
-                "UPLOAD ANY PHOTO.\n{G}{Y}{B}{R}{O}{V}\nCHECK FOR YOURSELF!",
-                "19 TRAINED CLASSES.\n267 OPEN CONCEPTS.\nZERO GUESSWORK.",
-                "DOG. PARROT. MANGO.\nCRACKED ROAD. LEAF.\nTRY ANYTHING.",
-                "TWO AI ENGINES.\nONE HONEST VERDICT.\nMODEL DEBATE READY.",
-                "DROP A PHOTO ABOVE\nSEE WHERE THE AI\nACTUALLY LOOKS.",
-            ],
-            interval_ms=6000,
-            key="studio_flipping_board",
-        )
         return
 
     val = validate_image_bytes(active_bytes, active_name, max_mb=20.0)
@@ -1356,8 +1338,19 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
 
 
 def render_explore_page(tax: Taxonomy, trained_metrics: Optional[dict]) -> None:
+    render_text_flipping_board(
+        messages=[
+            "UPLOAD ANY PHOTO.\n{G}{Y}{B}{R}{O}{V}\nCHECK FOR YOURSELF!",
+            "19 TRAINED CLASSES.\n267 OPEN CONCEPTS.\nZERO GUESSWORK.",
+            "DOG. PARROT. MANGO.\nCRACKED ROAD. LEAF.\nTRY ANYTHING.",
+            "TWO AI ENGINES.\nONE HONEST VERDICT.\nMODEL DEBATE READY.",
+            "SEARCH 267 CONCEPTS\nOR TYPE ANY WORD\nTO FLIP IT LIVE.",
+        ],
+        interval_ms=6000,
+        key="explore_flipping_board",
+    )
     st.markdown(
-        '<div class="page-head"><div>'
+        '<div class="page-head" style="padding-top:1.1rem;"><div>'
         '<div class="page-eyebrow">Interactive Visual Atlas</div>'
         f'<h1 class="page-title">Explore <em>{len(tax.nodes)}</em> concepts.</h1>'
         '<p class="page-sub">Searchable parent-child taxonomy across animals, birds, plants, fruits, vegetables, crops, roads, and everyday objects. Every node reports its actual support level.</p>'
