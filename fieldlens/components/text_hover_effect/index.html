@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FieldLens Text Hover Effect Bridge</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+      background: transparent !important;
+    }
+  </style>
+</head>
+<body>
+  <script>
+    (function () {
+      "use strict";
+
+      function send(type, payload) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, payload || {}),
+          "*"
+        );
+      }
+
+      const reduceMotionQuery = window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+      function isReducedMotion() {
+        return !!(reduceMotionQuery && reduceMotionQuery.matches);
+      }
+
+      // Attach cursor tracking to the fixed background SVG rendered by Studio.
+      // Same-origin Streamlit component frames can enhance the parent DOM safely;
+      // if a sandboxed origin blocks parent access, the CSS stroke-draw fallback remains visible.
+      let boundDoc = null;
+      let rafId = null;
+      let pendingPt = null;
+      let targetCx = 50;
+      let targetCy = 50;
+      let curCx = 50;
+      let curCy = 50;
+      let hovered = false;
+      let durationS = 0;
+      let automatic = false;
+      let autoPhase = 0;
+      let autoRafId = null;
+      let lastSvgId = "fl-studio-hover-svg";
+      let gradStopsReady = false;
+
+      const GRADIENT_STOPS = [
+        { offset: "0%", color: "#eab308" },
+        { offset: "25%", color: "#ef4444" },
+        { offset: "50%", color: "#3b82f6" },
+        { offset: "75%", color: "#06b6d4" },
+        { offset: "100%", color: "#8b5cf6" },
+      ];
+
+      function ensureStops(doc, visible) {
+        const grad = doc.getElementById("flTextGradient");
+        if (!grad) return;
+        if (!visible) {
+          while (grad.firstChild) grad.removeChild(grad.firstChild);
+          gradStopsReady = false;
+          return;
+        }
+        if (!gradStopsReady) {
+          while (grad.firstChild) grad.removeChild(grad.firstChild);
+          const ns = "http://www.w3.org/2000/svg";
+          GRADIENT_STOPS.forEach((s) => {
+            const stop = doc.createElementNS(ns, "stop");
+            stop.setAttribute("offset", s.offset);
+            stop.setAttribute("stop-color", s.color);
+            stop.setAttribute("stop-opacity", "0.48");
+            grad.appendChild(stop);
+          });
+          gradStopsReady = true;
+        }
+      }
+
+      function applyMask(doc) {
+        const maskGrad = doc.getElementById("flRevealMask");
+        if (!maskGrad) return;
+        maskGrad.setAttribute("cx", curCx.toFixed(2) + "%");
+        maskGrad.setAttribute("cy", curCy.toFixed(2) + "%");
+      }
+
+      function stepSmooth() {
+        rafId = null;
+        if (!boundDoc) return;
+        const svg = boundDoc.getElementById(lastSvgId);
+        if (!svg) {
+          unbind();
+          return;
+        }
+        if (durationS > 0 && !isReducedMotion()) {
+          const k = Math.min(1, 0.016 / Math.max(0.06, durationS));
+          curCx += (targetCx - curCx) * k;
+          curCy += (targetCy - curCy) * k;
+          applyMask(boundDoc);
+          if (Math.abs(targetCx - curCx) > 0.1 || Math.abs(targetCy - curCy) > 0.1) {
+            rafId = requestAnimationFrame(stepSmooth);
+          }
+        } else {
+          curCx = targetCx;
+          curCy = targetCy;
+          applyMask(boundDoc);
+        }
+      }
+
+      function setHoverState(doc, active) {
+        hovered = active;
+        const ghost = doc.getElementById("flHoverGhostText");
+        const gradText = doc.getElementById("flHoverGradText");
+        if (ghost) ghost.style.opacity = active ? "0.7" : "0";
+        if (gradText) gradText.style.opacity = active ? "1" : "0";
+        ensureStops(doc, active);
+      }
+
+      function onPointerMove(e) {
+        if (!boundDoc) return;
+        const svg = boundDoc.getElementById(lastSvgId);
+        if (!svg) {
+          unbind();
+          return;
+        }
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        // Softly activate whenever the pointer is within or near the background watermark frame
+        const padX = rect.width * 0.18;
+        const padY = rect.height * 0.35;
+        const inside =
+          e.clientX >= rect.left - padX &&
+          e.clientX <= rect.right + padX &&
+          e.clientY >= rect.top - padY &&
+          e.clientY <= rect.bottom + padY;
+
+        if (inside !== hovered && !(automatic && !isReducedMotion())) {
+          setHoverState(boundDoc, inside);
+        }
+
+        if (isReducedMotion()) {
+          targetCx = 50;
+          targetCy = 50;
+          curCx = 50;
+          curCy = 50;
+          applyMask(boundDoc);
+          return;
+        }
+
+        pendingPt = { x: e.clientX, y: e.clientY };
+        targetCx = ((pendingPt.x - rect.left) / rect.width) * 100;
+        targetCy = ((pendingPt.y - rect.top) / rect.height) * 100;
+        if (!rafId) rafId = requestAnimationFrame(stepSmooth);
+      }
+
+      function onPointerLeave() {
+        if (!boundDoc || (automatic && !isReducedMotion())) return;
+        setHoverState(boundDoc, false);
+      }
+
+      function runAutomatic() {
+        autoRafId = null;
+        if (!boundDoc || !automatic || isReducedMotion()) return;
+        const svg = boundDoc.getElementById(lastSvgId);
+        if (!svg) {
+          unbind();
+          return;
+        }
+        if (!hovered) {
+          setHoverState(boundDoc, true);
+        }
+        autoPhase += 0.008;
+        curCx = 50 + Math.cos(autoPhase) * 32;
+        curCy = 50 + Math.sin(autoPhase * 1.4) * 18;
+        applyMask(boundDoc);
+        autoRafId = requestAnimationFrame(runAutomatic);
+      }
+
+      function unbind() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (autoRafId) { cancelAnimationFrame(autoRafId); autoRafId = null; }
+        if (boundDoc) {
+          try {
+            boundDoc.removeEventListener("mousemove", onPointerMove);
+            boundDoc.removeEventListener("mouseleave", onPointerLeave);
+          } catch (_) { /* ignore */ }
+        }
+        boundDoc = null;
+        gradStopsReady = false;
+      }
+
+      function bindParent(args) {
+        let pDoc = null;
+        try {
+          pDoc = window.parent && window.parent.document;
+          if (!pDoc) return;
+          void pDoc.body; // probe same-origin access
+        } catch (_) {
+          return;
+        }
+
+        durationS = typeof args.duration === "number" ? Math.max(0, args.duration) : 0;
+        automatic = !!args.automatic;
+        lastSvgId = args.svg_id || "fl-studio-hover-svg";
+
+        if (boundDoc !== pDoc) {
+          unbind();
+          boundDoc = pDoc;
+          boundDoc.addEventListener("mousemove", onPointerMove, { passive: true });
+          boundDoc.addEventListener("mouseleave", onPointerLeave, { passive: true });
+        }
+
+        // Sync initial state cleanly
+        const svg = boundDoc.getElementById(lastSvgId);
+        if (!svg) return;
+        const wmText = args.text ? String(args.text) : "";
+        if (wmText) {
+          svg.querySelectorAll("text").forEach((t) => {
+            t.textContent = wmText;
+          });
+        }
+        if (args.theme === "light") {
+          svg.setAttribute("data-theme", "light");
+        } else {
+          svg.setAttribute("data-theme", "dark");
+        }
+
+        if (automatic && !isReducedMotion()) {
+          if (!autoRafId) autoRafId = requestAnimationFrame(runAutomatic);
+        } else if (autoRafId) {
+          cancelAnimationFrame(autoRafId);
+          autoRafId = null;
+        }
+      }
+
+      window.addEventListener("beforeunload", unbind);
+      window.addEventListener("message", (e) => {
+        if (!e.data || e.data.type !== "streamlit:render") return;
+        bindParent(e.data.args || {});
+        send("streamlit:setFrameHeight", { height: 0 });
+      });
+
+      send("streamlit:componentReady", { apiVersion: 1 });
+      send("streamlit:setFrameHeight", { height: 0 });
+    })();
+  </script>
+</body>
+</html>

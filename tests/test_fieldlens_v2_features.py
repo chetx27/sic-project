@@ -164,3 +164,18 @@ def test_text_flipping_board_component_wired() -> None:
     assert "BOARD_COLS = 22" in src
     assert "prefers-reduced-motion: reduce" in src
     assert "streamlit:componentReady" in src
+
+
+def test_text_hover_effect_component_wired() -> None:
+    from pathlib import Path
+
+    from fieldlens.components import render_text_hover_effect
+
+    assert callable(render_text_hover_effect)
+    html_path = Path("fieldlens/components/text_hover_effect/index.html")
+    assert html_path.is_file()
+    src = html_path.read_text(encoding="utf-8")
+    assert "flTextGradient" in src
+    assert "flRevealMask" in src
+    assert "prefers-reduced-motion: reduce" in src
+    assert "#eab308" in src and "#8b5cf6" in src
