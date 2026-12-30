@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldLens Background Ripple Effect</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080909 !important;
+      background-color: #080909 !important;
+      font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
+      color-scheme: dark;
+      overflow: hidden;
+    }
+
+    .scene {
+      --cell-border-color: #404040; /* neutral-700 */
+      --cell-fill-color: #171717;   /* neutral-900 */
+      --cell-shadow-color: #262626; /* neutral-800 */
+      --bg: #080909;
+      --ink: #F4F2EC;
+      --ink-2: #C9CBC3;
+      --muted: #9A9D96;
+      --lime: #D7F36A;
+      --frame-border: rgba(244, 242, 236, 0.11);
+
+      position: relative;
+      width: 100%;
+      height: 448px; /* 8 * 56px */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--frame-border);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .scene.light {
+      --cell-border-color: #d4d4d4; /* neutral-300 */
+      --cell-fill-color: #f5f5f5;   /* neutral-100 */
+      --cell-shadow-color: #737373; /* neutral-500 */
+      --bg: #fafafa;
+      --ink: #262626;
+      --ink-2: #404040;
+      --muted: #525252;
+      --lime: #365314;
+      --frame-border: rgba(0, 0, 0, 0.12);
+    }
+
+    @media (max-width: 640px) {
+      .scene { height: 340px; }
+    }
+
+    .ripple-layer {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .grid-wrap {
+      position: relative;
+      z-index: 3;
+      flex-shrink: 0;
+      -webkit-mask-image: radial-gradient(ellipse 72% 85% at 50% 0%, #000 20%, transparent 100%);
+      mask-image: radial-gradient(ellipse 72% 85% at 50% 0%, #000 20%, transparent 100%);
+    }
+
+    .cell {
+      position: relative;
+      border: 0.5px solid var(--cell-border-color);
+      background-color: var(--cell-fill-color);
+      opacity: 0.4;
+      cursor: pointer;
+      transition: opacity 150ms ease;
+      will-change: transform, opacity;
+      box-shadow: 0px 0px 40px 1px var(--cell-shadow-color) inset;
+    }
+    .scene.light .cell {
+      box-shadow: none;
+    }
+    .cell:hover {
+      opacity: 0.8;
+    }
+    .cell.is-origin {
+      opacity: 0.88;
+    }
+
+    .content {
+      position: relative;
+      z-index: 10;
+      max-width: 720px;
+      padding: 0 24px;
+      text-align: center;
+      pointer-events: none; /* clicks pass right through to tiles underneath */
+      user-select: none;
+    }
+    .eyebrow {
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--lime);
+      margin-bottom: 14px;
+    }
+    .title {
+      margin: 0;
+      font-size: clamp(2rem, 4.4vw, 3.35rem);
+      font-weight: 600;
+      letter-spacing: -0.036em;
+      line-height: 1.02;
+      color: var(--ink);
+    }
+    .title em {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      font-weight: 400;
+      color: var(--ink-2);
+    }
+    .sub {
+      margin: 14px auto 0 auto;
+      max-width: 560px;
+      font-size: clamp(0.88rem, 1.4vw, 0.98rem);
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .hint {
+      margin-top: 18px;
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      padding: 5px 10px;
+      border: 1px solid var(--frame-border);
+      background: rgba(8, 9, 9, 0.55);
+    }
+    .scene.light .hint {
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .toolbar {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+    }
+    .tool-btn {
+      appearance: none;
+      background: rgba(17, 19, 18, 0.85);
+      color: #F4F2EC;
+      border: 1px solid rgba(244, 242, 236, 0.2);
+      border-radius: 2px;
+      padding: 5px 10px;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease;
+    }
+    .scene.light .tool-btn {
+      background: rgba(255, 255, 255, 0.88);
+      color: #262626;
+      border-color: rgba(0, 0, 0, 0.18);
+    }
+    .tool-btn:hover,
+    .tool-btn:focus-visible {
+      border-color: #D7F36A;
+      color: #D7F36A;
+      outline: none;
+    }
+    .scene.light .tool-btn:hover,
+    .scene.light .tool-btn:focus-visible {
+      border-color: #262626;
+      color: #262626;
+    }
+  </style>
+</head>
+<body>
+  <div class="scene" id="scene" role="region" aria-label="Interactive ripple background">
+    <div class="toolbar">
+      <button type="button" class="tool-btn" id="btn-ripple" title="Trigger ripple from center">Pulse</button>
+      <button type="button" class="tool-btn" id="btn-theme" title="Toggle light or dark grid">Light</button>
+    </div>
+
+    <div class="ripple-layer">
+      <div class="grid-wrap" id="grid" aria-hidden="true"></div>
+    </div>
+
+    <div class="content">
+      <div class="eyebrow" id="eyebrow">System Walkthrough · Decision Logic</div>
+      <h1 class="title" id="heading">From pixels to <em>honest answers</em>.</h1>
+      <p class="sub" id="sub">
+        How FieldLens decides between specialist classification, open-world matching,
+        disagreement warnings, and saying &ldquo;I am not sure.&rdquo;
+      </p>
+      <div class="hint" id="hint">Click any tile to ripple</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const scene = document.getElementById("scene");
+      const gridEl = document.getElementById("grid");
+      const eyebrowEl = document.getElementById("eyebrow");
+      const headingEl = document.getElementById("heading");
+      const subEl = document.getElementById("sub");
+      const hintEl = document.getElementById("hint");
+      const btnTheme = document.getElementById("btn-theme");
+      const btnRipple = document.getElementById("btn-ripple");
+
+      const reduceMotionQuery = window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+      function isReducedMotion() {
+        return !!(reduceMotionQuery && reduceMotionQuery.matches);
+      }
+
+      let rows = 8;
+      let cols = 27;
+      let cellSize = 56;
+      let cells = [];
+      let originIdx = -1;
+      let lastSig = "";
+
+      function send(type, payload) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, payload || {}),
+          "*"
+        );
+      }
+
+      function reportHeight() {
+        const h = window.innerWidth <= 640 ? 342 : Math.max(260, rows * cellSize + 2);
+        scene.style.height = (window.innerWidth <= 640 ? 340 : rows * cellSize) + "px";
+        send("streamlit:setFrameHeight", { height: h });
+      }
+
+      function cancelRippleAnimations() {
+        cells.forEach((cell) => {
+          if (cell._anim) {
+            try { cell._anim.cancel(); } catch (_) { /* ignore */ }
+            cell._anim = null;
+          }
+        });
+      }
+
+      function triggerRipple(clickRow, clickCol) {
+        cancelRippleAnimations();
+        if (originIdx >= 0 && cells[originIdx]) {
+          cells[originIdx].classList.remove("is-origin");
+        }
+        originIdx = clickRow * cols + clickCol;
+        if (cells[originIdx]) {
+          cells[originIdx].classList.add("is-origin");
+        }
+
+        if (isReducedMotion()) {
+          // Respect reduced motion: highlight clicked tile only, no expanding wave
+          setTimeout(() => {
+            if (originIdx >= 0 && cells[originIdx]) {
+              cells[originIdx].classList.remove("is-origin");
+              originIdx = -1;
+            }
+          }, 600);
+          return;
+        }
+
+        for (let i = 0; i < cells.length; i++) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const distance = Math.hypot(clickRow - r, clickCol - c);
+          const delay = Math.max(0, distance * 55);
+          const duration = 200 + distance * 80;
+          const cell = cells[i];
+
+          cell._anim = cell.animate(
+            [
+              { opacity: 0.4, transform: "scale(1)" },
+              { opacity: 0.85, transform: "scale(0.96)" },
+              { opacity: 0.4, transform: "scale(1)" },
+            ],
+            {
+              duration: duration,
+              delay: delay,
+              easing: "ease-out",
+              fill: "none",
+            }
+          );
+        }
+      }
+
+      function buildGrid() {
+        cancelRippleAnimations();
+        while (gridEl.firstChild) gridEl.removeChild(gridEl.firstChild);
+        cells = [];
+        originIdx = -1;
+
+        gridEl.style.display = "grid";
+        gridEl.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
+        gridEl.style.gridTemplateRows = `repeat(${rows}, ${cellSize}px)`;
+        gridEl.style.width = cols * cellSize + "px";
+        gridEl.style.height = rows * cellSize + "px";
+
+        const frag = document.createDocumentFragment();
+        const total = rows * cols;
+        for (let i = 0; i < total; i++) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const el = document.createElement("div");
+          el.className = "cell";
+          el.addEventListener("click", () => triggerRipple(r, c));
+          frag.appendChild(el);
+          cells.push(el);
+        }
+        gridEl.appendChild(frag);
+      }
+
+      btnTheme.addEventListener("click", () => {
+        const toLight = !scene.classList.contains("light");
+        scene.classList.toggle("light", toLight);
+        btnTheme.textContent = toLight ? "Dark" : "Light";
+      });
+
+      btnRipple.addEventListener("click", () => {
+        triggerRipple(Math.floor(rows / 2), Math.floor(cols / 2));
+      });
+
+      window.addEventListener("resize", reportHeight);
+
+      window.addEventListener("message", (e) => {
+        if (!e.data || e.data.type !== "streamlit:render") return;
+        const a = e.data.args || {};
+        const nextRows = Math.max(3, Math.min(16, Number(a.rows) || 8));
+        const nextCols = Math.max(6, Math.min(40, Number(a.cols) || 27));
+        const nextSize = Math.max(24, Math.min(96, Number(a.cell_size) || 56));
+        const nextTheme = a.theme === "light" ? "light" : "dark";
+        const sig = JSON.stringify([nextRows, nextCols, nextSize, nextTheme]);
+
+        if (a.eyebrow) eyebrowEl.textContent = String(a.eyebrow);
+        if (a.title) {
+          headingEl.textContent = "";
+          headingEl.appendChild(document.createTextNode(String(a.title)));
+          if (a.title_em) {
+            headingEl.appendChild(document.createTextNode(" "));
+            const em = document.createElement("em");
+            em.textContent = String(a.title_em);
+            headingEl.appendChild(em);
+            if (a.title_suffix) headingEl.appendChild(document.createTextNode(String(a.title_suffix)));
+          }
+        }
+        if (a.subtitle) subEl.textContent = String(a.subtitle);
+        if (a.hint) hintEl.textContent = String(a.hint);
+
+        if (sig !== lastSig) {
+          lastSig = sig;
+          rows = nextRows;
+          cols = nextCols;
+          cellSize = nextSize;
+          scene.classList.toggle("light", nextTheme === "light");
+          btnTheme.textContent = nextTheme === "light" ? "Dark" : "Light";
+          buildGrid();
+        }
+        reportHeight();
+      });
+
+      send("streamlit:componentReady", { apiVersion: 1 });
+      buildGrid();
+      reportHeight();
+    })();
+  </script>
+</body>
+</html>

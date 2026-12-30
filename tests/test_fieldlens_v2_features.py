@@ -181,3 +181,19 @@ def test_text_hover_effect_component_wired() -> None:
     assert "flRevealMask" in src
     assert "prefers-reduced-motion: reduce" in src
     assert "#eab308" in src and "#8b5cf6" in src
+
+
+def test_background_ripple_effect_component_wired() -> None:
+    from pathlib import Path
+
+    init_src = Path("fieldlens/components/__init__.py").read_text(encoding="utf-8")
+    assert "def render_background_ripple_effect(" in init_src
+    assert '"fieldlens_background_ripple_effect"' in init_src
+
+    html_path = Path("fieldlens/components/background_ripple_effect/index.html")
+    assert html_path.is_file()
+    src = html_path.read_text(encoding="utf-8")
+    assert "Math.hypot" in src
+    assert "distance * 55" in src
+    assert "prefers-reduced-motion: reduce" in src
+    assert "streamlit:componentReady" in src

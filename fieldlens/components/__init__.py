@@ -33,6 +33,10 @@ _text_hover_effect_component = components.declare_component(
     "fieldlens_text_hover_effect",
     path=str(_COMPONENTS_ROOT / "text_hover_effect"),
 )
+_background_ripple_component = components.declare_component(
+    "fieldlens_background_ripple_effect",
+    path=str(_COMPONENTS_ROOT / "background_ripple_effect"),
+)
 
 
 def render_hero_experience(payload: Dict[str, Any], key: str = "fieldlens_hero") -> Optional[Dict[str, Any]]:
@@ -108,6 +112,40 @@ def render_text_hover_effect(
         automatic=bool(automatic),
         theme="light" if theme == "light" else "dark",
         svg_id=str(svg_id),
+        default=None,
+        key=key,
+    )
+
+
+def render_background_ripple_effect(
+    *,
+    rows: int = 8,
+    cols: int = 27,
+    cell_size: int = 56,
+    eyebrow: str = "System Walkthrough · Decision Logic",
+    title: str = "From pixels to",
+    title_em: str = "honest answers",
+    title_suffix: str = ".",
+    subtitle: str = (
+        'How FieldLens decides between specialist classification, open-world matching, '
+        'disagreement warnings, and saying "I am not sure." For benchmark accuracy and dataset audits, open Models.'
+    ),
+    hint: str = "Click any tile to ripple",
+    theme: str = "dark",
+    key: str = "fieldlens_ripple",
+) -> None:
+    """Render the interactive Aceternity BackgroundRippleEffect banner."""
+    _background_ripple_component(
+        rows=int(rows),
+        cols=int(cols),
+        cell_size=int(cell_size),
+        eyebrow=str(eyebrow),
+        title=str(title),
+        title_em=str(title_em),
+        title_suffix=str(title_suffix),
+        subtitle=str(subtitle),
+        hint=str(hint),
+        theme="light" if theme == "light" else "dark",
         default=None,
         key=key,
     )
