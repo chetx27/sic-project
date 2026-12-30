@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080909 !important;
+      background-color: #080909 !important;
+      font-family: 'Inter Tight', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      color-scheme: dark;
+      overflow: hidden;
+    }
+    .bar {
+      width: 100%;
+      background: #080909;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 4px 12px 4px;
+      border-bottom: 1px solid rgba(244, 242, 236, 0.08);
+    }
+    .left {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      min-width: 0;
+    }
+    .right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: none;
+      border: 1px solid transparent;
+      color: #F4F2EC;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 8px 12px 8px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+    .brand:hover, .brand:focus-visible {
+      color: #D7F36A;
+      background: rgba(244, 242, 236, 0.04);
+      border-color: rgba(244, 242, 236, 0.14);
+      outline: none;
+    }
+    .brand-home {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: #9A9D96;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      margin-left: 2px;
+    }
+    .brand:hover .brand-home { opacity: 1; }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #D7F36A;
+      flex-shrink: 0;
+    }
+    .pill {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 6px;
+      border-radius: 999px;
+      background: #111312;
+      border: 1px solid rgba(244, 242, 236, 0.18);
+      box-shadow: inset 0 1px 0 rgba(244, 242, 236, 0.12);
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .pill::-webkit-scrollbar { display: none; }
+    .item {
+      position: relative;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #D8DAD2;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.1;
+      padding: 8px 14px 12px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      flex-shrink: 0;
+    }
+    .item:hover, .item:focus-visible {
+      color: #FFFFFF;
+      background: rgba(244, 242, 236, 0.09);
+      outline: none;
+    }
+    .item.active {
+      color: #FFFFFF;
+      font-weight: 600;
+      background: rgba(244, 242, 236, 0.12);
+      border-color: rgba(244, 242, 236, 0.24);
+    }
+    .item.active::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 4px;
+      width: 4px;
+      height: 4px;
+      margin-left: -2px;
+      border-radius: 50%;
+      background: #D7F36A;
+    }
+    .status {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.10em;
+      color: #C9CBC3;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #111312;
+      border: 1px solid rgba(244, 242, 236, 0.14);
+      white-space: nowrap;
+    }
+    @media (max-width: 780px) {
+      .bar {
+        grid-template-columns: auto 1fr;
+        padding: 8px 2px 10px 2px;
+      }
+      .right { display: none; }
+      .brand-home { display: none; }
+      .pill { justify-self: end; }
+      .item { padding: 7px 10px 11px 10px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div class="left">
+      <button type="button" class="brand" data-page="home" title="Return to FieldLens Home" aria-label="FieldLens Home">
+        <span class="dot" aria-hidden="true"></span>
+        <span>FieldLens</span>
+        <span class="brand-home">← HOME</span>
+      </button>
+    </div>
+    <nav class="pill" aria-label="Workspace navigation">
+      <button type="button" class="item" data-page="studio">Studio</button>
+      <button type="button" class="item" data-page="explore">Explore</button>
+      <button type="button" class="item" data-page="how">How It Works</button>
+      <button type="button" class="item" data-page="models">Models</button>
+      <button type="button" class="item" data-page="about">About</button>
+    </nav>
+    <div class="right">
+      <span class="status" id="status-chip">IDLE</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      function send(type, payload) {
+        window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, payload || {}), "*");
+      }
+      function update(args) {
+        const active = (args && args.active_page) || "studio";
+        document.querySelectorAll(".item").forEach((b) => {
+          b.classList.toggle("active", b.dataset.page === active);
+          b.setAttribute("aria-current", b.dataset.page === active ? "page" : "false");
+        });
+        const chip = document.getElementById("status-chip");
+        if (chip && args && args.status_label) chip.textContent = args.status_label;
+        send("streamlit:setFrameHeight", { height: 74 });
+      }
+      document.querySelectorAll("[data-page]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          send("streamlit:setComponentValue", { value: { page: btn.dataset.page, nonce: Date.now() }, dataType: "json" });
+        });
+      });
+      window.addEventListener("message", (e) => {
+        if (e.data && e.data.type === "streamlit:render") update(e.data.args);
+      });
+      send("streamlit:componentReady", { apiVersion: 1 });
+      send("streamlit:setFrameHeight", { height: 74 });
+    })();
+  </script>
+</body>
+</html>

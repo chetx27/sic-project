@@ -1,6 +1,6 @@
 # FieldLens
 
-**Open-world visual intelligence platform** in Python & Streamlit (Crisp Daylight theme) pairing **calibrated dataset-trained specialist models (19 classes across 4 domains)** with **hierarchical zero-shot vision-language recognition (267 taxonomy concepts across 6 domains)**, honest 5-state uncertainty outcomes, Grad-CAM/Grad-CAM++ attribution, an optional local multi-object detector adapter, verifiable dataset intelligence, and consent-gated tracking.
+**Look closer. See beyond.** — An open-world visual intelligence experience in Python & Streamlit (**Mineral Obsidian** `#080909` / `#111312` / `#191B19` / `#F4F2EC` / `#D7F36A`), featuring a **custom zero-dependency WebGL/GLSL 3D visual specimen sculpture** (`Feather → Leaf → Wing → Fragments`), a **liquid-glass navigation pill**, an interactive **GPU Studio image canvas**, **calibrated specialist models (19 classes across 4 domains)**, **hierarchical zero-shot recognition (267 taxonomy concepts across 6 domains)**, **5 honest outcome states**, and **Grad-CAM++ attribution**.
 
 ---
 
@@ -8,7 +8,7 @@
 
 | Capability | Before | After (FieldLens) |
 |---|---|---|
-| Product identity & UI theme | Mixed naming, high-contrast/dark contrast bugs | Standardized **FieldLens** · Crisp Daylight (`.streamlit/config.toml` `base = "light"`) |
+| Product identity & UI theme | Mixed naming, high-contrast/dark contrast bugs | Standardized **FieldLens** · Mineral Obsidian cinematic 3D (`.streamlit/config.toml` `base = "dark"`) with custom WebGL/GLSL components |
 | Recognition vocabulary | 19 trained classes + flat 108-label fallback | **267 hierarchical YAML nodes** across 6 domains (`animals`, `plants`, `fruits`, `crops`, `roads`, `general_objects`) — only the 19 actual classes marked `TRAINED` |
 | Open-world uncertainty | 3-state badge | **5 honest outcomes:** `confident`, `likely` (`"Possible identification: …"`), `alternatives`, `general_only`, `unsupported` |
 | Score transparency | Mixed percentages | Separate `classifier_probability`, `zero_shot_relative_score`, `siglip_sigmoid`, `cosine_similarity`, and `ood_distance` + disagreement alerts |
@@ -16,7 +16,7 @@
 | Multi-object detection | Absent | Honest optional adapter (`fieldlens/detection.py`) — never fabricates bounding boxes when local weights are absent |
 | Dataset intelligence | Static summary JSON | Interactive manifest explorer extracting **38 verifiable PlantVillage `species × condition` sub-labels**, split-gap alerts, licence status, and real sample gallery |
 | Active learning | Manual history table | Consent-gated saving, uncertain/OOD review queue, approved-only export (`auto_train_allowed: false`) |
-| Navigation & disclosure | Crowded landing page | 6 calm tabs (`Studio`, `Explore`, `Dataset`, `Models`, `Tracker` incl. Batch, `Assistant`), minimal upload screen, collapsed `Technical details` expander |
+| Navigation & disclosure | Crowded landing page | Full-viewport 3D hero + scroll storytelling (`home`) and liquid-glass pill across `Studio`, `Explore`, `How It Works`, `Models`, and `About` (Tracker / Batch / Assistant) |
 
 ---
 
@@ -24,6 +24,11 @@
 
 ```text
 fieldlens/
+├── components/
+│   ├── __init__.py     # Bidirectional Streamlit component declarations
+│   ├── hero_experience/# Full-viewport WebGL 3D specimen, liquid-glass nav & scroll story
+│   ├── nav_pill/       # Persistent liquid-glass navigation pill
+│   └── studio_canvas/  # Interactive zoom, pan, fit, fullscreen & heatmap/overlay blend canvas
 ├── taxonomy.py         # YAML loader, lineage graph, search & support-status filtering
 ├── open_world.py       # 2-stage hierarchical VLM router (CLIP/SigLIP), cached text embeddings, 5 outcomes, task breakdowns
 ├── detection.py        # Honest optional local detector hook (ultralytics YOLO / torchvision cache check)
@@ -36,7 +41,7 @@ engine.py               # Backward-compatible facade wiring timm, OpenCLIP/SigLI
 agent.py                # Deterministic grounded Evidence Assistant + optional BYO-key LLM
 history_store.py        # Local SQLite prediction log (data/history.sqlite3, gitignored)
 app.py                  # 6-tab FieldLens Streamlit application
-styles.py               # Crisp Daylight stylesheet (#F8FAFC / #FFFFFF / #0F172A / #2563EB / #059669)
+styles.py               # Mineral Obsidian stylesheet (#080909 / #111312 / #191B19 / #F4F2EC / #D7F36A)
 ```
 
 ---

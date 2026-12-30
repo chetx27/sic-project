@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldLens — Look Closer. See Beyond.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="stage-bg" aria-hidden="true"></div>
+  <canvas id="specimen-canvas" aria-hidden="true"></canvas>
+  <div id="hotspots-layer" class="hotspots-layer" aria-hidden="true"></div>
+
+  <!-- Liquid-Glass Floating Navigation Pill -->
+  <div class="nav-wrap">
+    <nav class="glass-nav" aria-label="Primary navigation">
+      <button type="button" class="nav-brand" data-action="scroll-top" aria-label="FieldLens Home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>FieldLens</span>
+      </button>
+      <div class="nav-links">
+        <button type="button" class="nav-btn" data-nav="studio">Studio</button>
+        <button type="button" class="nav-btn" data-nav="explore">Explore</button>
+        <button type="button" class="nav-btn" data-action="scroll-how">How It Works</button>
+        <button type="button" class="nav-btn" data-nav="models">Models</button>
+        <button type="button" class="nav-btn" data-nav="about">About</button>
+      </div>
+      <button type="button" class="nav-cta" data-nav="studio">Enter Studio →</button>
+      <button type="button" class="nav-menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="mobile-drawer">Menu</button>
+    </nav>
+  </div>
+
+  <div class="mobile-drawer" id="mobile-drawer" role="dialog" aria-label="Mobile menu">
+    <button type="button" data-nav="studio">Studio</button>
+    <button type="button" data-nav="explore">Explore</button>
+    <button type="button" data-action="scroll-how">How It Works</button>
+    <button type="button" data-nav="models">Models</button>
+    <button type="button" data-nav="about">About</button>
+    <button type="button" data-nav="studio">Enter the Studio →</button>
+  </div>
+
+  <div class="scroller" id="scroller">
+    <main class="page-content">
+      <!-- SECTION 01: CINEMATIC HERO -->
+      <section class="hero" id="sec-hero" aria-label="Hero">
+        <div class="hero-copy">
+          <div class="hero-kicker"><span class="k-line" aria-hidden="true"></span><span>FieldLens · AI Image Classifier</span></div>
+          <h1 class="hero-title">
+            LOOK CLOSER.
+            <span class="serif-line">SEE BEYOND.</span>
+          </h1>
+          <p class="hero-lead">Upload any photo. FieldLens classifies what's inside.</p>
+          <p class="hero-sub">
+            An open-world image classifier pairing trained specialist models (19 classes across Animals, Fruits, Crops &amp; Roads) with zero-shot vision-language recognition across 267+ objects, plants, birds, and scenes — plus Grad-CAM++ explanations.
+          </p>
+          <div class="cta-row">
+            <button type="button" class="btn-primary" data-nav="studio">
+              <span>Try the Classifier</span>
+              <span class="arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn-ghost" data-nav="explore">
+              <span>Explore 267 Classes</span>
+              <span class="arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-foot">
+          <div class="morph-bar" role="group" aria-label="3D visual specimen form">
+            <button type="button" class="morph-btn is-active" data-morph="0">01 Feather</button>
+            <button type="button" class="morph-btn" data-morph="1">02 Leaf</button>
+            <button type="button" class="morph-btn" data-morph="2">03 Wing</button>
+            <button type="button" class="morph-btn" data-morph="3">04 Fragments</button>
+          </div>
+          <div class="scroll-cue"><span>Scroll to observe</span><span aria-hidden="true">↓</span></div>
+        </div>
+      </section>
+
+      <!-- SECTION 02: VISUAL DISCOVERY -->
+      <section class="section-band" id="sec-discovery" aria-label="Visual Discovery">
+        <div class="section-inner">
+          <div class="band-head reveal">
+            <div>
+              <div class="eyebrow">02 · Visual Discovery</div>
+              <h2 class="band-title">One lens across <em>living forms</em> and built worlds.</h2>
+            </div>
+            <p class="band-desc">
+              Representative photographs from committed repository samples illustrate the four specialist domains alongside open-vocabulary domains scored zero-shot. Select any spread to inspect its taxonomy.
+            </p>
+          </div>
+          <div id="discovery-grid" class="discovery-grid reveal"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 03: HOW RECOGNITION WORKS -->
+      <section class="section-band" id="sec-how" aria-label="How Recognition Works">
+        <div class="section-inner">
+          <div class="band-head reveal">
+            <div>
+              <div class="eyebrow">03 · Recognition Sequence</div>
+              <h2 class="band-title">Two engines. <em>Zero forced guesses.</em></h2>
+            </div>
+            <p class="band-desc">
+              Every uploaded photograph passes through five transparent stages. Select a stage to inspect what happens, which real models run, and what remains uncertain.
+            </p>
+          </div>
+          <div class="pipeline-split reveal">
+            <div class="stage-list" id="stage-list" role="tablist" aria-label="Pipeline stages"></div>
+            <aside class="stage-detail" id="stage-detail" aria-live="polite"></aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 04: STUDIO PREVIEW -->
+      <section class="section-band" id="sec-studio-preview" aria-label="Studio Preview">
+        <div class="section-inner">
+          <div class="studio-preview reveal">
+            <div class="preview-frame">
+              <img id="studio-preview-img" src="" alt="Representative image inspection preview" />
+              <div class="preview-hud">
+                <span>VIEW · ORIGINAL / HEATMAP / BLEND</span>
+                <span style="color:var(--lime);">WHOLE-IMAGE HONEST MODE</span>
+              </div>
+            </div>
+            <div>
+              <div class="eyebrow">04 · The Studio</div>
+              <h2 class="band-title" style="font-size:clamp(1.9rem,3.6vw,3.1rem);">An image-first <em>workbench</em>.</h2>
+              <div class="outcome-rows">
+                <div class="outcome-row">
+                  <strong>Confident match</strong>
+                  <span>Calibrated specialist head or high-margin open-world alignment with clear lineage.</span>
+                </div>
+                <div class="outcome-row">
+                  <strong>Possible identification</strong>
+                  <span>When certainty is moderate, FieldLens surfaces alternatives instead of claiming precision.</span>
+                </div>
+                <div class="outcome-row">
+                  <strong>Model disagreement alerts</strong>
+                  <span>Flags conflicts between specialist probes, open-vocabulary VLM, and ImageNet-1K.</span>
+                </div>
+                <div class="outcome-row">
+                  <strong>Explainable attention overlay</strong>
+                  <span>Interactive Grad-CAM / Grad-CAM++ canvas with zoom, pan, and PNG export — never causal proof.</span>
+                </div>
+              </div>
+              <button type="button" class="btn-primary" data-nav="studio">
+                <span>Open Live Studio</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 05: EXPLORE THE VISUAL WORLD -->
+      <section class="section-band" id="sec-atlas" aria-label="Explore the Visual World">
+        <div class="section-inner">
+          <div class="band-head reveal">
+            <div>
+              <div class="eyebrow">05 · Visual Atlas</div>
+              <h2 class="band-title">Structured across <em id="atlas-total">267</em> concepts.</h2>
+            </div>
+            <p class="band-desc">
+              Every node carries its true support status — trained specialist, open-vocabulary zero-shot, experimental pattern, or documented unsupported gap.
+            </p>
+          </div>
+          <div id="atlas-strip" class="atlas-strip reveal"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 06: MODEL INTELLIGENCE -->
+      <section class="section-band" id="sec-models" aria-label="Model Intelligence">
+        <div class="section-inner">
+          <div class="band-head reveal">
+            <div>
+              <div class="eyebrow">06 · Model Intelligence</div>
+              <h2 class="band-title">Real benchmarks. <em>Plainly stated.</em></h2>
+            </div>
+            <p class="band-desc">
+              Measured on the leak-free 10,499-image manifest. Shortcut baselines sit right alongside accuracy so weak generalization is never hidden.
+            </p>
+          </div>
+          <div id="ledger" class="ledger reveal"></div>
+          <div style="margin-top:2rem;">
+            <button type="button" class="btn-ghost" data-nav="models">
+              <span>Inspect full model &amp; dataset audit</span>
+              <span class="arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 07: CLOSING -->
+      <section class="closing" aria-label="Enter the Studio">
+        <div class="eyebrow" style="justify-content:center;">07 · Begin Observation</div>
+        <h2>Bring your own <em>specimen</em>.</h2>
+        <p>Upload any photograph directly to the live Studio. Models load lazily on demand — nothing downloads or runs until you inspect an image.</p>
+        <button type="button" class="btn-primary" data-nav="studio">
+          <span>Enter the Studio</span>
+          <span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <footer class="footer-meta">
+          <span>FieldLens · Open-World Visual Intelligence</span>
+          <span>Python · PyTorch · OpenCLIP / SigLIP · Grad-CAM++ · WebGL</span>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <script src="specimen_3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
