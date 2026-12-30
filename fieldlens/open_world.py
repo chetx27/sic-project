@@ -415,7 +415,7 @@ def build_crop_task_breakdown(
     else:
         health_nodes = [n for n in taxonomy.nodes.values() if n.id in {"healthy_crop", "diseased_crop"}]
         if health_nodes:
-            hl, hi, hp = _encode_prompt_matrix(
+            hl, _, hp = _encode_prompt_matrix(
                 clip_model, clip_tokenizer, health_nodes, (), device, model_id, "crop_health"
             )
             rel, cos, sig = _score_matrix(img_vec, hp, logit_scale, logit_bias)

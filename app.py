@@ -42,7 +42,9 @@ from fieldlens.active_learning import (
     get_uncertain_queue,
     save_consented_prediction,
 )
+from fieldlens.blind_spots import compute_blind_spot_insights
 from fieldlens.components import render_copy_button, render_hero_experience, render_nav_pill, render_studio_canvas
+from fieldlens.consistency import run_consistency_test
 from fieldlens.datasets import (
     domain_label_map,
     filter_records,
@@ -51,8 +53,18 @@ from fieldlens.datasets import (
     summarize_dataset,
 )
 from fieldlens.detection import DetectionObject, crop_detected_object, draw_detection_boxes, probe_detector_availability
+from fieldlens.evidence_explorer import (
+    compare_full_vs_region,
+    crop_image_pct,
+    inspect_alternative_evidence,
+    render_crop_preview,
+)
+from fieldlens.image_comparison import compare_images, make_image_variant
+from fieldlens.model_debate import build_model_debate, score_kind_caption
 from fieldlens.orchestrator import build_copyable_summary, validate_image_bytes
+from fieldlens.reference_matching import match_approved_references
 from fieldlens.taxonomy import Taxonomy, load_taxonomy, resolve_preview_image
+from fieldlens.uncertainty import analyze_uncertainty
 from history_store import (
     delete_prediction,
     export_history_csv,
@@ -414,6 +426,308 @@ def render_task_breakdown(tasks: List[Dict[str, object]], heading: str) -> None:
     st.markdown(f'<div class="slab-k">{esc(heading)}</div><div class="task-grid">{"".join(cells)}</div>', unsafe_allow_html=True)
 
 
+def render_intelligence_suite(
+    filename: str,
+    original_pil: Image.Image,
+    result: ClassificationResult,
+    trained_metrics: Optional[dict],
+    tax: Taxonomy,
+    *,
+    backbone_id: str,
+    input_size: int,
+    clip_model_name: str,
+    clip_pretrained: str,
+    domain_mode: str,
+    custom_labels: List[str],
+    device: str,
+) -> None:
+    """FieldLens 2.0 modular intelligence extensions integrated inside Studio results."""
+    st.markdown(
+        '<div class="section-bar"><h4>Deep Intelligence</h4>'
+        '<span>Model debate · region evidence · uncertainty · consistency · references</span></div>',
+        unsafe_allow_html=True,
+    )
+    t_deb, t_ev, t_unc, t_con, t_ref = st.tabs(
+        ["Model Debate", "Evidence Explorer", "Uncertainty Intel", "Consistency Test", "Smart References"]
+    )
+    img_id = result.image_sha256 or filename
+    extra_key = f"extra_vlm_{img_id}"
+
+    # 01. MODEL DEBATE
+    with t_deb:
+        extra_vlm = st.session_state.get(extra_key)
+        debate = build_model_debate(result, taxonomy=tax, extra_vlm_result=extra_vlm)
+        pill_cls = "tag-lime" if debate.agreement_status == "agree" else ("tag-warn" if debate.agreement_status == "disagree" else "tag-blue")
+        st.markdown(
+            f'<div class="slab"><div class="slab-k">{esc(debate.agreement_status.upper())} · CROSS-MODEL COMPARISON</div>'
+            f'<div style="font-size:1.15rem;font-weight:600;color:#F4F2EC;margin-bottom:0.35rem;">{esc(debate.headline)}</div>'
+            f'<p style="margin:0;color:#C9CBC3;font-size:0.87rem;line-height:1.5;">{esc(debate.summary)}</p>'
+            f'<span class="tag {pill_cls}">{esc(debate.agreement_status)}</span></div>',
+            unsafe_allow_html=True,
+        )
+        if debate.entries:
+            cols = st.columns(len(debate.entries), gap="small")
+            for col, entry in zip(cols, debate.entries):
+                alts = "".join(f"<div style='font-size:0.78rem;color:#9A9D96;display:flex;justify-content:space-between;'><span>{esc(alt_lbl)}</span><span style='font-family:var(--font-mono);'>{alt_sc * 100:.1f}%</span></div>" for alt_lbl, alt_sc in entry.alternatives)
+                sig_line = f"<div style='font-family:var(--font-mono);font-size:0.72rem;color:#6EA8FE;margin-top:0.25rem;'>SigLIP sigmoid: {entry.extra_sigmoid * 100:.1f}%</div>" if entry.extra_sigmoid is not None else ""
+                col.markdown(
+                    f'<div class="slab" style="height:100%;">'
+                    f'<div class="slab-k">{esc(score_kind_caption(entry.score_kind))}</div>'
+                    f'<div style="font-size:0.95rem;font-weight:600;color:#F4F2EC;">{esc(entry.model_name)}</div>'
+                    f'<div style="font-size:1.22rem;font-weight:600;color:#D7F36A;margin:0.3rem 0 0.1rem 0;">{esc(entry.top1_label)}</div>'
+                    f'<div style="font-family:var(--font-mono);font-size:0.80rem;color:#C9CBC3;">{entry.top1_score * 100:.1f}%</div>'
+                    f"{sig_line}"
+                    f'<div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(244,242,236,0.1);">{alts or "<span style=color:#9A9D96;font-size:0.76rem;>No alternatives</span>"}</div>'
+                    f'<div style="font-size:0.72rem;color:#9A9D96;margin-top:0.55rem;">{esc(entry.note)}</div>'
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+        if debate.ranking_differences:
+            st.markdown("**Ranking differences:** " + " · ".join(debate.ranking_differences))
+        # Optional second-opinion open-world VLM (explicit user click, never forced)
+        alt_choices = {k: v for k, v in OPENCLIP_CHOICES.items() if v[0] != clip_model_name}
+        with st.expander("Optional: add a second-opinion VLM to this debate (may download weights if not cached)"):
+            pick_alt = st.selectbox("Second model", list(alt_choices.keys()), key=f"alt_vlm_{img_id}")
+            if st.button("Run second opinion", key=f"btn_alt_{img_id}"):
+                am, ap = alt_choices[pick_alt]
+                try:
+                    with st.spinner(f"Running {am}…"):
+                        ab = cached_openclip(am, ap, device)
+                        tb = cached_timm(backbone_id, device)
+                        ar, _, _ = classify_image(
+                            original_pil, tb, ab, backbone_id, input_size, domain_mode, custom_labels, device,
+                            enable_gradcam=False, clip_model_label=f"{am}/{ap}", taxonomy=tax, enable_detector=False,
+                        )
+                        st.session_state[extra_key] = (am, [(p.label, p.probability) for p in ar.clip_top5], ar.siglip_max_sigmoid)
+                        st.rerun()
+                except Exception as exc:
+                    st.warning(f"Could not run {am} ({type(exc).__name__}). Use a locally cached model when offline.")
+        for note in debate.unavailable_notes:
+            st.caption(note)
+
+    # 02. VISUAL EVIDENCE EXPLORER
+    with t_ev:
+        st.caption("Crop a region of the original image to test whether background or other objects drove the prediction. Heatmaps show activation only — never causal proof.")
+        ec1, ec2 = st.columns([1.05, 1.0], gap="large")
+        with ec1:
+            x0, x1 = st.slider("Horizontal region (%)", 0, 100, (15, 85), key=f"ev_x_{img_id}")
+            y0, y1 = st.slider("Vertical region (%)", 0, 100, (15, 85), key=f"ev_y_{img_id}")
+            crop_pil, box_pct = crop_image_pct(original_pil, x0, y0, x1, y1)
+            st.image(render_crop_preview(original_pil, box_pct), caption=f"Selected region: x={box_pct[0]}–{box_pct[2]}%, y={box_pct[1]}–{box_pct[3]}%", width="stretch")
+            if st.button("Analyze selected region", key=f"ev_run_{img_id}", type="primary", width="stretch"):
+                with st.spinner("Analyzing cropped region…"):
+                    cr, _, _ = classify_image(
+                        crop_pil,
+                        cached_timm(backbone_id, device),
+                        cached_openclip(clip_model_name, clip_pretrained, device),
+                        backbone_id, input_size, domain_mode, custom_labels, device,
+                        enable_gradcam=False, clip_model_label=f"{clip_model_name}/{clip_pretrained}",
+                        trained_probes=cached_probes(), taxonomy=tax, enable_detector=False,
+                    )
+                    st.session_state[f"ev_cmp_{img_id}"] = compare_full_vs_region(result, cr, box_pct)
+        with ec2:
+            cmp_res = st.session_state.get(f"ev_cmp_{img_id}")
+            if cmp_res:
+                st.markdown(
+                    '<div class="slab">'
+                    '<div class="slab-k">Full Frame vs Selected Region</div>'
+                    f'<div class="s-head"><span>Full image</span><span class="s-pct">{esc(cmp_res.full_label)} ({cmp_res.full_score * 100:.1f}%)</span></div>'
+                    f'<div class="s-head"><span>Selected region</span><span class="s-pct" style="color:#D7F36A;">{esc(cmp_res.crop_label)} ({cmp_res.crop_score * 100:.1f}%)</span></div>'
+                    f'<p style="margin:0.65rem 0 0 0;font-size:0.84rem;color:#C9CBC3;line-height:1.48;">{esc(cmp_res.summary)}</p>'
+                    '</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.info("Adjust the sliders and click **Analyze selected region** to compare against the full image.")
+
+            # Alternative candidate evidence inspector
+            alt_pool = list(dict.fromkeys([p.label for p in (result.clip_top5 or [])] + [p.label for p in (result.trained_top5 or [])]))
+            if alt_pool:
+                pick_cand = st.selectbox("Inspect evidence for candidate", alt_pool, key=f"ev_cand_{img_id}")
+                ev_info = inspect_alternative_evidence(pick_cand, result)
+                hits_html = "".join(f"<li>{esc(h)}</li>" for h in ev_info["model_hits"])
+                nb_note = f"Matching neighbors: {', '.join(ev_info['matching_neighbors'])}" if ev_info["matching_neighbors"] else "No matching label in top-5 training neighbors."
+                st.markdown(f"**Evidence for `{pick_cand}`**")
+                st.markdown(f"<ul>{hits_html}</ul>", unsafe_allow_html=True)
+                st.caption(f"{nb_note} · {ev_info['cam_caveat']}")
+
+    # 03. UNCERTAINTY INTELLIGENCE
+    with t_unc:
+        urep = analyze_uncertainty(
+            original_pil, result, trained_metrics=trained_metrics, debate_status=debate.agreement_status
+        )
+        if urep.rejection_explanation:
+            st.markdown(f'<div class="alert-slab">{esc(urep.rejection_explanation)}</div>', unsafe_allow_html=True)
+        for w in urep.quality.warnings:
+            st.warning(w)
+        sig_rows = "".join(
+            f"<tr><td><strong>{esc(s['name'])}</strong></td><td class='num'>{esc(s['value'])}</td>"
+            f"<td><span class='tag {'tag-lime' if s['status'] == 'clear' else ('tag-warn' if s['status'] == 'warning' else 'tag-blue')}' style='margin:0;'>{esc(s['status'])}</span></td>"
+            f"<td>{esc(s['detail'])}</td></tr>"
+            for s in urep.signals
+        )
+        st.markdown(
+            f'<div class="tbl-wrap"><div class="tbl-title">Uncertainty Signals (no composite percentage invented)</div>'
+            f'<table class="fl-table"><thead><tr><th>Signal</th><th class="num">Value</th><th>State</th><th>Detail</th></tr></thead><tbody>{sig_rows}</tbody></table></div>',
+            unsafe_allow_html=True,
+        )
+        sc_rows = "".join(f"<tr><td>{esc(s['engine'])}</td><td><code>{esc(s['scale'])}</code></td><td class='num'>{esc(s['value'])}</td></tr>" for s in urep.separate_scores)
+        st.markdown(
+            f'<div class="tbl-wrap"><div class="tbl-title">Underlying Scores (kept strictly separate)</div>'
+            f'<table class="fl-table"><thead><tr><th>Engine</th><th>Scale</th><th class="num">Top Output</th></tr></thead><tbody>{sc_rows}</tbody></table></div>',
+            unsafe_allow_html=True,
+        )
+        st.caption(f"**Calibration:** {urep.calibration_note}  \n**Thresholds:** {urep.threshold_analysis}")
+
+    # 04. PREDICTION CONSISTENCY TEST
+    with t_con:
+        st.caption("Runs 7 controlled non-destructive variations using the already-loaded model bundle. Does not alter your uploaded image or saved history.")
+        con_key = f"con_rep_{img_id}_{clip_model_name}_{domain_mode}"
+        if st.button("Run consistency test (7 variants)", key=f"btn_con_{img_id}", type="primary"):
+            tb = cached_timm(backbone_id, device)
+            cb = cached_openclip(clip_model_name, clip_pretrained, device)
+            probes = cached_probes()
+            prog = st.progress(0.0)
+            counter = {"i": 0}
+
+            def _score_variant(v_img: Image.Image):
+                counter["i"] += 1
+                prog.progress(min(1.0, counter["i"] / 6.0))
+                vr, _, _ = classify_image(
+                    v_img, tb, cb, backbone_id, input_size, domain_mode, custom_labels, device,
+                    enable_gradcam=False, clip_model_label=f"{clip_model_name}/{clip_pretrained}",
+                    trained_probes=probes, taxonomy=tax, enable_detector=False,
+                )
+                return vr
+
+            st.session_state[con_key] = run_consistency_test(original_pil, _score_variant, baseline_result=result)
+            prog.empty()
+
+        crep = st.session_state.get(con_key)
+        if crep:
+            st.markdown(
+                f'<div class="slab"><div class="slab-k">Stability Score · {crep.stable_count}/{crep.total_variants} variants matched baseline</div>'
+                f'<p style="margin:0;color:#F4F2EC;font-size:0.9rem;">{esc(crep.summary)}</p></div>',
+                unsafe_allow_html=True,
+            )
+            c_rows = "".join(
+                f"<tr><td>{esc(r.variant)}</td><td>{esc(r.predicted_label)}</td><td class='num'>{r.score_pct:.1f}%</td>"
+                f"<td class='num'>{r.score_delta_pts:+.1f} pts</td>"
+                f"<td><span class='tag {'tag-lime' if r.consistent else 'tag-warn'}' style='margin:0;'>{'Consistent' if r.consistent else 'Changed'}</span></td></tr>"
+                for r in crep.rows
+            )
+            st.markdown(
+                f'<div class="tbl-wrap"><table class="fl-table"><thead><tr><th>Variant</th><th>Predicted</th><th class="num">Score</th><th class="num">Δ Baseline</th><th>Status</th></tr></thead><tbody>{c_rows}</tbody></table></div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(render_bar_svg({r.variant[:16]: int(round(r.score_pct)) for r in crep.rows}, "Variant Score (%) — distinct from probability where zero-shot", color="#6EA8FE"), unsafe_allow_html=True)
+
+    # 05. SMART REFERENCE MATCHING
+    with t_ref:
+        rf1, rf2 = st.columns([1.0, 1.0], gap="small")
+        dom_f = rf1.selectbox("Filter reference domain", ["all", "animals", "fruits", "crops", "roads"], key=f"ref_dom_{img_id}")
+        min_s = rf2.slider("Minimum cosine similarity", 0.0, 0.95, 0.25, 0.05, key=f"ref_min_{img_id}")
+        matches, approved_notes = match_approved_references(result.neighbors, domain_filter=dom_f, min_similarity=min_s, top_k=5)
+        if matches:
+            rcards = []
+            for m in matches:
+                uri = thumb_data_uri(str(PROJECT_ROOT / m.path), (320, 240)) if m.exists_locally else ""
+                it = f'<img src="{uri}" alt="{esc(m.label)} reference" />' if uri else ""
+                rcards.append(f'<div class="nn-card">{it}<div class="nn-body"><div class="nn-sim">{m.similarity:.3f}</div><div class="nn-lbl">{esc(m.label)}</div><div class="nn-src">{esc(m.domain)} · {esc(m.source)}</div></div></div>')
+            st.markdown(f'<div class="nn-grid">{"".join(rcards)}</div>', unsafe_allow_html=True)
+        else:
+            st.info("No train-split retrieval neighbors matched that filter (retrieval runs on OpenCLIP ViT-B-32 space). Switch model to ViT-B-32 or lower the threshold.")
+        if approved_notes:
+            st.caption("Matching human-approved Tracker runs: " + ", ".join(approved_notes))
+        st.caption("Visual similarity indicates shared appearance in embedding space — not guaranteed same object or class. User images are never saved automatically.")
+
+
+def render_comparison_lab(
+    tax: Taxonomy,
+    *,
+    backbone_id: str,
+    input_size: int,
+    clip_model_name: str,
+    clip_pretrained: str,
+    domain_mode: str,
+    custom_labels: List[str],
+    device: str,
+) -> None:
+    """Image Comparison Lab — compare A vs B or A vs a controlled variant."""
+    st.markdown('<div class="section-bar"><h4>Image Comparison Lab</h4><span>Side-by-side embedding similarity &amp; pixel differences</span></div>', unsafe_allow_html=True)
+    cmp_mode = st.radio("Mode", ["Two uploaded images (A vs B)", "Original vs modified version"], horizontal=True, key="cmp_mode")
+    ca, cb = st.columns(2, gap="medium")
+    up_a = ca.file_uploader("Image A", type=["jpg", "jpeg", "png", "webp", "bmp"], key="cmp_a")
+    if cmp_mode == "Two uploaded images (A vs B)":
+        up_b = cb.file_uploader("Image B", type=["jpg", "jpeg", "png", "webp", "bmp"], key="cmp_b")
+        variant_choice = None
+    else:
+        up_b = None
+        variant_choice = cb.selectbox("Controlled version of A", ["Center Crop (80%)", "Resize (50%)", "Brightness +25%", "Brightness -25%", "Contrast +30%"], key="cmp_var")
+
+    if up_a is None:
+        st.info("Upload Image A to start comparing. Models remain idle until you click **Compare**.")
+        return
+    va = validate_image_bytes(up_a.getvalue(), up_a.name)
+    if not va.ok or va.image is None:
+        st.error(va.error_message or "Invalid Image A.")
+        return
+    if variant_choice is not None:
+        img_b, label_b = make_image_variant(va.image, variant_choice), variant_choice
+    elif up_b is not None:
+        vb = validate_image_bytes(up_b.getvalue(), up_b.name)
+        if not vb.ok or vb.image is None:
+            st.error(vb.error_message or "Invalid Image B.")
+            return
+        img_b, label_b = vb.image, up_b.name
+    else:
+        st.info("Upload Image B to compare side by side.")
+        return
+
+    s1, s2 = st.columns(2, gap="medium")
+    s1.image(va.image, caption=f"A · {up_a.name} ({va.width}×{va.height})", width="stretch")
+    s2.image(img_b, caption=f"B · {label_b} ({img_b.width}×{img_b.height})", width="stretch")
+
+    run_preds = st.checkbox("Also classify both images (uses active model)", value=True, key="cmp_run_preds")
+    if st.button("Compare images", type="primary", width="content"):
+        with st.spinner("Comparing visual embeddings and pixel differences…"):
+            cb_bundle = cached_openclip(clip_model_name, clip_pretrained, device)
+            crep = compare_images(va.image, img_b, clip_bundle=cb_bundle, device=device)
+            pred_pair = None
+            if run_preds:
+                tb = cached_timm(backbone_id, device)
+                pr = cached_probes()
+                ra, _, _ = classify_image(va.image, tb, cb_bundle, backbone_id, input_size, domain_mode, custom_labels, device, enable_gradcam=False, clip_model_label=f"{clip_model_name}/{clip_pretrained}", trained_probes=pr, taxonomy=tax, enable_detector=False)
+                rb, _, _ = classify_image(img_b, tb, cb_bundle, backbone_id, input_size, domain_mode, custom_labels, device, enable_gradcam=False, clip_model_label=f"{clip_model_name}/{clip_pretrained}", trained_probes=pr, taxonomy=tax, enable_detector=False)
+                pred_pair = (ra, rb)
+            st.session_state["last_cmp"] = (crep, pred_pair, up_a.name, label_b)
+
+    saved = st.session_state.get("last_cmp")
+    if saved:
+        crep, pred_pair, na, nb = saved
+        sim_txt = f"{crep.embedding_cosine_sim:.3f}" if crep.embedding_cosine_sim is not None else "n/a"
+        st.markdown(
+            '<div class="stat-strip">'
+            f'<div class="stat-cell"><div class="stat-k">Cosine Similarity</div><div class="stat-v lime">{sim_txt}</div></div>'
+            f'<div class="stat-cell"><div class="stat-k">Pixel Diff (MAD)</div><div class="stat-v">{crep.mean_abs_pixel_diff:.1f}</div></div>'
+            f'<div class="stat-cell"><div class="stat-k">Brightness Δ</div><div class="stat-v">{crep.luminance_shift:+.1f}</div></div>'
+            f'<div class="stat-cell"><div class="stat-k">Aspect Δ</div><div class="stat-v">{crep.aspect_delta:.2f}</div></div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        d1, d2 = st.columns([1.0, 1.3], gap="medium")
+        d1.image(crep.diff_heatmap_rgb, caption="Pixel difference map (lime = larger change)", width="stretch")
+        with d2:
+            st.markdown(f"**Similarity:** {crep.similarity_interpretation}")
+            if pred_pair:
+                ra, rb = pred_pair
+                st.markdown(
+                    f"- **A ({na}):** `{ra.primary_label}` ({ra.primary_confidence * 100:.1f}%, `{ra.outcome_code}`)\n"
+                    f"- **B ({nb}):** `{rb.primary_label}` ({rb.primary_confidence * 100:.1f}%, `{rb.outcome_code}`)"
+                )
+            st.caption(crep.caveat)
+
+
 def render_studio_result(
     filename: str,
     original_pil: Image.Image,
@@ -677,6 +991,22 @@ def render_studio_result(
             nc.append(f'<div class="nn-card">{it}<div class="nn-body"><div class="nn-sim">{nb.similarity:.3f}</div><div class="nn-lbl">{esc(nb.label.replace("_", " "))}</div><div class="nn-src">{esc(nb.domain)} · {esc(nb.source)}</div></div></div>')
         st.markdown(f'<div class="nn-grid">{"".join(nc)}</div>', unsafe_allow_html=True)
 
+    # FieldLens 2.0 modular Deep Intelligence suite (additive, non-destructive)
+    render_intelligence_suite(
+        filename,
+        original_pil,
+        result,
+        trained_metrics,
+        cached_taxonomy(),
+        backbone_id=result.backbone_id,
+        input_size=224 if "mobilenet" in result.backbone_id.lower() else 384,
+        clip_model_name=result.clip_model_id.split("/")[0],
+        clip_pretrained=result.clip_model_id.split("/")[1] if "/" in result.clip_model_id else "laion2b_s34b_b79k",
+        domain_mode=result.domain_mode,
+        custom_labels=[],
+        device=get_best_device(),
+    )
+
     # Collapsible Technical Details drawer (hidden by default)
     with st.expander("Technical details — models, score scales & JSON"):
         render_copy_button(result.copyable_summary or build_copyable_summary(result.to_json_dict()), label="Copy full summary", key=f"cp_tech_{result.image_sha256}")
@@ -752,6 +1082,26 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
         "</div>",
         unsafe_allow_html=True,
     )
+
+    studio_tool = st.radio(
+        "Studio tool",
+        ["Single Inspection", "Image Comparison Lab"],
+        horizontal=True,
+        key="studio_tool_mode",
+        label_visibility="collapsed",
+    )
+    if studio_tool == "Image Comparison Lab":
+        render_comparison_lab(
+            tax,
+            backbone_id=backbone_id,
+            input_size=input_size,
+            clip_model_name=clip_model_name,
+            clip_pretrained=clip_pretrained,
+            domain_mode=domain_mode,
+            custom_labels=custom_labels,
+            device=device,
+        )
+        return
 
     up_col, cam_col = st.columns([1.68, 0.32], gap="medium", vertical_alignment="center")
     with up_col:
@@ -1292,6 +1642,31 @@ def render_models_page(
             f'Roads absent from <code>test</code>: {esc(", ".join(summary["roads_missing_from_test"]))}.</div>',
             unsafe_allow_html=True,
         )
+    # Feature 07 — Model Blind-Spot Insights (real evaluation & stored log data only)
+    st.markdown('<div class="section-bar"><h4>Model Blind-Spot Insights</h4><span>Real confusion errors, underrepresented classes &amp; live logged disagreements</span></div>', unsafe_allow_html=True)
+    bs = compute_blind_spot_insights(trained_metrics, summary)
+    bc1, bc2 = st.columns([1.15, 0.95], gap="medium")
+    with bc1:
+        if bs["top_confusions"]:
+            cf_rows = "".join(
+                f"<tr><td>{esc(c['domain'].title())}</td><td>{esc(c['actual'])}</td><td>{esc(c['predicted'])}</td>"
+                f"<td class='num'>{c['count']} ({c['rate_pct']:.1f}%)</td></tr>"
+                for c in bs["top_confusions"][:8]
+            )
+            st.markdown(f'<div class="tbl-wrap"><div class="tbl-title">Most Confused Class Pairs (Held-out Test)</div><table class="fl-table"><thead><tr><th>Domain</th><th>Actual</th><th>Predicted</th><th class="num">Errors</th></tr></thead><tbody>{cf_rows}</tbody></table></div>', unsafe_allow_html=True)
+        else:
+            st.info("No confusion-matrix error data available.")
+    with bc2:
+        if bs["underrepresented_classes"]:
+            ur_rows = "".join(f"<tr><td>{esc(u['domain'].title())}</td><td>{esc(str(u['label']).replace('_', ' '))}</td><td class='num'>{u['count']}</td></tr>" for u in bs["underrepresented_classes"])
+            st.markdown(f'<div class="tbl-wrap"><div class="tbl-title">Smallest Classes in Manifest</div><table class="fl-table"><thead><tr><th>Domain</th><th>Class</th><th class="num">Count</th></tr></thead><tbody>{ur_rows}</tbody></table></div>', unsafe_allow_html=True)
+        ls = bs["logged_stats"]
+        if ls.get("available"):
+            corr_txt = ", ".join(f"{k} (×{v})" for k, v in ls["top_corrections"]) or "none yet"
+            st.caption(f"Live SQLite runs: `{ls['total_runs']}` · Disagreements: `{ls['disagreement_count']}` · OOD: `{ls['ood_count']}` · Uncertain: `{ls['uncertain_count']}` · Top corrections: {corr_txt}")
+        else:
+            st.caption(str(ls.get("message", "")))
+
     with st.expander("Filter manifest, 38 PlantVillage sub-labels, licences & sample gallery"):
         dmap = domain_label_map(records)
         fc1, fc2, fc3, fc4 = st.columns(4, gap="small")
