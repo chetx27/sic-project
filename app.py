@@ -654,7 +654,38 @@ def render_comparison_lab(
     device: str,
 ) -> None:
     """Image Comparison Lab — compare A vs B or A vs a controlled variant."""
-    st.markdown('<div class="section-bar"><h4>Image Comparison Lab</h4><span>Side-by-side embedding similarity &amp; pixel differences</span></div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="slab" style="margin-top:0.65rem;border-top:2px solid #D7F36A;padding:1.35rem 1.5rem;">'
+        '<div class="slab-k">FieldLens 2.0 · Embedding + Pixel Comparison Engine</div>'
+        '<h2 style="margin:0 0 0.45rem 0;font-size:clamp(1.5rem,2.6vw,2.05rem);color:#F4F2EC;letter-spacing:-0.03em;">'
+        'Compare two photos <em style="font-family:var(--font-display);font-weight:400;color:#D7F36A;">beyond pixels</em>.</h2>'
+        '<p style="margin:0;color:#C9CBC3;font-size:0.9rem;line-height:1.55;max-width:740px;">'
+        'Upload two images — or pit a photo against a cropped, resized, or re-lit copy — to measure '
+        '<strong>OpenCLIP / SigLIP embedding similarity</strong>, visualize exact <strong>pixel-level changes</strong> on a lime difference map, '
+        'and check whether the classifier verdict flips between them.</p>'
+        '</div>'
+        '<div class="studio-guide-grid" style="margin-top:0.9rem;">'
+        '<div class="sg-cell"><div class="sg-num">01 · EMBEDDINGS</div><div class="sg-title">Cosine similarity</div>'
+        '<p class="sg-desc">Measures semantic &amp; visual closeness in shared vision-language space — catches similar subjects even across lighting shifts.</p></div>'
+        '<div class="sg-cell"><div class="sg-num">02 · PIXEL DIFF</div><div class="sg-title">Aligned lime heatmap</div>'
+        '<p class="sg-desc">Computes per-pixel MAD, brightness shift (Δ), and aspect delta on a common 256×256 canvas.</p></div>'
+        '<div class="sg-cell"><div class="sg-num">03 · VERDICT CHECK</div><div class="sg-title">Side-by-side labels</div>'
+        '<p class="sg-desc">Optionally classifies both frames with the active engine to spot framing or lighting sensitivity.</p></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown('<div class="section-bar"><h4>Quick Built-in Demos</h4><span>One-click comparison using real committed samples</span></div>', unsafe_allow_html=True)
+    dm1, dm2 = st.columns(2, gap="small")
+    demo_choice = None
+    if dm1.button("Demo: Dog vs Mango (different subjects)", width="stretch", key="cmp_demo_dm"):
+        demo_choice = "dog_mango"
+    if dm2.button("Demo: Dog vs +25% Brightness (same subject)", width="stretch", key="cmp_demo_bright"):
+        demo_choice = "dog_bright"
+    if demo_choice:
+        st.session_state["cmp_active_demo"] = demo_choice
+
+    st.markdown('<div class="section-bar"><h4>Or Upload Your Own</h4><span>Images stay in memory — never auto-saved</span></div>', unsafe_allow_html=True)
     cmp_mode = st.radio("Mode", ["Two uploaded images (A vs B)", "Original vs modified version"], horizontal=True, key="cmp_mode")
     ca, cb = st.columns(2, gap="medium")
     up_a = ca.file_uploader("Image A", type=["jpg", "jpeg", "png", "webp", "bmp"], key="cmp_a")
@@ -665,42 +696,56 @@ def render_comparison_lab(
         up_b = None
         variant_choice = cb.selectbox("Controlled version of A", ["Center Crop (80%)", "Resize (50%)", "Brightness +25%", "Brightness -25%", "Contrast +30%"], key="cmp_var")
 
-    if up_a is None:
-        st.info("Upload Image A to start comparing. Models remain idle until you click **Compare**.")
-        return
-    va = validate_image_bytes(up_a.getvalue(), up_a.name)
-    if not va.ok or va.image is None:
-        st.error(va.error_message or "Invalid Image A.")
-        return
-    if variant_choice is not None:
-        img_b, label_b = make_image_variant(va.image, variant_choice), variant_choice
-    elif up_b is not None:
-        vb = validate_image_bytes(up_b.getvalue(), up_b.name)
-        if not vb.ok or vb.image is None:
-            st.error(vb.error_message or "Invalid Image B.")
+    img_a = None
+    img_b = None
+    label_a = ""
+    label_b = ""
+    if up_a is not None:
+        st.session_state["cmp_active_demo"] = None
+        va = validate_image_bytes(up_a.getvalue(), up_a.name)
+        if not va.ok or va.image is None:
+            st.error(va.error_message or "Invalid Image A.")
             return
-        img_b, label_b = vb.image, up_b.name
-    else:
-        st.info("Upload Image B to compare side by side.")
+        img_a, label_a = va.image, up_a.name
+        if variant_choice is not None:
+            img_b, label_b = make_image_variant(img_a, variant_choice), variant_choice
+        elif up_b is not None:
+            vb = validate_image_bytes(up_b.getvalue(), up_b.name)
+            if not vb.ok or vb.image is None:
+                st.error(vb.error_message or "Invalid Image B.")
+                return
+            img_b, label_b = vb.image, up_b.name
+    elif st.session_state.get("cmp_active_demo"):
+        dkey = st.session_state["cmp_active_demo"]
+        dog_p, mango_p = SAMPLES_DIR / "dog.jpg", SAMPLES_DIR / "mango.jpg"
+        if dog_p.exists() and mango_p.exists():
+            img_a, label_a = Image.open(dog_p).convert("RGB"), "dog.jpg"
+            if dkey == "dog_mango":
+                img_b, label_b = Image.open(mango_p).convert("RGB"), "mango.jpg"
+            else:
+                img_b, label_b = make_image_variant(img_a, "Brightness +25%"), "dog (+25% bright)"
+
+    if img_a is None or img_b is None:
+        st.info("Click a built-in demo above, or upload Image A and Image B. Models stay idle until you run Compare.")
         return
 
     s1, s2 = st.columns(2, gap="medium")
-    s1.image(va.image, caption=f"A · {up_a.name} ({va.width}×{va.height})", width="stretch")
+    s1.image(img_a, caption=f"A · {label_a} ({img_a.width}×{img_a.height})", width="stretch")
     s2.image(img_b, caption=f"B · {label_b} ({img_b.width}×{img_b.height})", width="stretch")
 
     run_preds = st.checkbox("Also classify both images (uses active model)", value=True, key="cmp_run_preds")
-    if st.button("Compare images", type="primary", width="content"):
-        with st.spinner("Comparing visual embeddings and pixel differences…"):
+    if st.button("Compare images", type="primary", width="content") or demo_choice:
+        with st.spinner("Computing embedding cosine similarity and pixel diff map…"):
             cb_bundle = cached_openclip(clip_model_name, clip_pretrained, device)
-            crep = compare_images(va.image, img_b, clip_bundle=cb_bundle, device=device)
+            crep = compare_images(img_a, img_b, clip_bundle=cb_bundle, device=device)
             pred_pair = None
             if run_preds:
                 tb = cached_timm(backbone_id, device)
                 pr = cached_probes()
-                ra, _, _ = classify_image(va.image, tb, cb_bundle, backbone_id, input_size, domain_mode, custom_labels, device, enable_gradcam=False, clip_model_label=f"{clip_model_name}/{clip_pretrained}", trained_probes=pr, taxonomy=tax, enable_detector=False)
+                ra, _, _ = classify_image(img_a, tb, cb_bundle, backbone_id, input_size, domain_mode, custom_labels, device, enable_gradcam=False, clip_model_label=f"{clip_model_name}/{clip_pretrained}", trained_probes=pr, taxonomy=tax, enable_detector=False)
                 rb, _, _ = classify_image(img_b, tb, cb_bundle, backbone_id, input_size, domain_mode, custom_labels, device, enable_gradcam=False, clip_model_label=f"{clip_model_name}/{clip_pretrained}", trained_probes=pr, taxonomy=tax, enable_detector=False)
                 pred_pair = (ra, rb)
-            st.session_state["last_cmp"] = (crep, pred_pair, up_a.name, label_b)
+            st.session_state["last_cmp"] = (crep, pred_pair, label_a, label_b)
 
     saved = st.session_state.get("last_cmp")
     if saved:
@@ -718,12 +763,14 @@ def render_comparison_lab(
         d1, d2 = st.columns([1.0, 1.3], gap="medium")
         d1.image(crep.diff_heatmap_rgb, caption="Pixel difference map (lime = larger change)", width="stretch")
         with d2:
-            st.markdown(f"**Similarity:** {crep.similarity_interpretation}")
+            st.markdown(f"**Embedding readout:** {crep.similarity_interpretation}")
             if pred_pair:
                 ra, rb = pred_pair
+                same = ra.primary_label.lower() == rb.primary_label.lower()
                 st.markdown(
                     f"- **A ({na}):** `{ra.primary_label}` ({ra.primary_confidence * 100:.1f}%, `{ra.outcome_code}`)\n"
-                    f"- **B ({nb}):** `{rb.primary_label}` ({rb.primary_confidence * 100:.1f}%, `{rb.outcome_code}`)"
+                    f"- **B ({nb}):** `{rb.primary_label}` ({rb.primary_confidence * 100:.1f}%, `{rb.outcome_code}`)\n"
+                    f"- **Verdict match:** {'Same top label' if same else 'Different top labels'}"
                 )
             st.caption(crep.caveat)
 
@@ -1128,6 +1175,14 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
             active_name, active_bytes = f"{sl.lower().replace(' ', '_')}{p.suffix}", p.read_bytes()
 
     if active_bytes is None or active_name is None:
+        st.markdown(
+            '<div class="info-slab" style="margin-top:0.85rem;border-left-color:#D7F36A;">'
+            '<strong>Also inside Studio:</strong> switch to <strong>Image Comparison Lab</strong> above to compare two photos '
+            'with OpenCLIP/SigLIP cosine similarity + a pixel difference heatmap — plus <strong>Model Debate</strong>, '
+            '<strong>Region Cropping</strong>, and a <strong>7-Variant Consistency Test</strong> after every run.'
+            '</div>',
+            unsafe_allow_html=True,
+        )
         st.markdown(
             '<div class="studio-guide-grid">'
             '<div class="sg-cell"><div class="sg-num">01</div><div class="sg-title">Drop or capture</div>'

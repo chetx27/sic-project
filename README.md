@@ -20,6 +20,20 @@
 
 ---
 
+## FieldLens 2.0 Intelligence Suite
+
+| Capability | Module | What It Actually Does |
+|---|---|---|
+| **Image Comparison Lab** | `fieldlens/image_comparison.py` | Side-by-side comparison of two photos (or a photo vs. crop/resize/brightness copy) computing **OpenCLIP / SigLIP cosine similarity**, a **256×256 lime pixel-difference heatmap**, brightness/aspect delta, and dual classification — with one-click built-in demos. |
+| **Model Debate** | `fieldlens/model_debate.py` | Independent readout across Specialist, OpenCLIP/SigLIP, optional second-opinion VLM, and ImageNet-1K with ranking differences and honest conflict summaries. |
+| **Visual Evidence Explorer** | `fieldlens/evidence_explorer.py` | Interactive percentage-region cropper comparing full-frame vs. cropped predictions plus alternative-candidate evidence lookup. |
+| **Uncertainty Intelligence** | `fieldlens/uncertainty.py` | Pixel sharpness/exposure/contrast checks, margin & OOD diagnostics, entropy, validation calibration reference, and strictly separate score scales. |
+| **Prediction Consistency Test** | `fieldlens/consistency.py` | 7 non-destructive perturbations (brightness ±25%, contrast +30%, crop 80%, resize 50%, JPEG Q=35) measuring real prediction stability. |
+| **Smart Reference Matching** | `fieldlens/reference_matching.py` | Domain-filtered train-split retrieval over `models/retrieval_index.npz` plus read-only approved Tracker cross-checks. |
+| **Model Blind-Spot Insights** | `fieldlens/blind_spots.py` | Real top confused pairs from held-out confusion matrices, smallest classes, and live SQLite disagreement/correction tracking. |
+
+---
+
 ## Architecture
 
 ```text
