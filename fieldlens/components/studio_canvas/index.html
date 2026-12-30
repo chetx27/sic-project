@@ -157,8 +157,14 @@
     }
     .canvas-shell:fullscreen .img-stack img { max-height: 82vh; }
     @media (max-width: 640px) {
-      .canvas-shell { height: 390px; min-height: 360px; }
-      .tb-btn { padding: 5px 8px; font-size: 10px; }
+      .canvas-shell { height: 420px; min-height: 380px; }
+      .img-stack img { max-height: 290px; }
+      .toolbar { gap: 10px; padding: 10px; }
+      .grp { width: 100%; justify-content: space-between; }
+      .opacity-wrap { width: 100%; justify-content: space-between; }
+      input[type="range"] { flex: 1; margin: 0 8px; }
+      .tb-btn { flex: 1; min-height: 36px; padding: 7px 6px; font-size: 10.5px; text-align: center; }
+      .bbox-note { display: none; }
     }
   </style>
 </head>

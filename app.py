@@ -42,7 +42,7 @@ from fieldlens.active_learning import (
     get_uncertain_queue,
     save_consented_prediction,
 )
-from fieldlens.components import render_hero_experience, render_nav_pill, render_studio_canvas
+from fieldlens.components import render_copy_button, render_hero_experience, render_nav_pill, render_studio_canvas
 from fieldlens.datasets import (
     domain_label_map,
     filter_records,
@@ -458,21 +458,24 @@ def render_studio_result(
             key=f"canvas_{result.image_sha256}_{result.cam_method}_{cam_tgt}",
         )
 
-        # Quick canvas export + optional object crop selector
-        ac1, ac2 = st.columns([1.0, 1.3], gap="small", vertical_alignment="center")
+        # One-tap Copy Result (no download needed!) + Annotated PNG download
+        summary_txt = result.copyable_summary or build_copyable_summary(result.to_json_dict())
+        ac1, ac2 = st.columns([1.0, 1.0], gap="small", vertical_alignment="center")
+        with ac1:
+            render_copy_button(summary_txt, label="Copy result", key=f"cp_{result.image_sha256}")
         dl_arr = overlay if overlay is not None else cropped_rgb
-        ac1.download_button(
-            "Download annotated PNG",
+        ac2.download_button(
+            "Download PNG",
             data=arr_to_png_bytes(dl_arr),
             file_name=f"{Path(filename).stem}_fieldlens.png",
             mime="image/png",
             key=f"dl_png_{filename}_{result.image_sha256}",
             width="stretch",
         )
-        ac2.caption(
+        st.caption(
             f"Grad-CAM target: `{cam_tgt}` (activation map, not causal proof)."
             if overlay is not None
-            else (result.gradcam_error or "Attribution overlay disabled in settings.")
+            else (result.gradcam_error or "Attribution overlay off.")
         )
 
         if det_objs:
@@ -675,8 +678,8 @@ def render_studio_result(
         st.markdown(f'<div class="nn-grid">{"".join(nc)}</div>', unsafe_allow_html=True)
 
     # Collapsible Technical Details drawer (hidden by default)
-    with st.expander("Technical details — architectures, score scales, calibration & JSON"):
-        st.markdown("**Plain-text summary (copyable)**")
+    with st.expander("Technical details — models, score scales & JSON"):
+        render_copy_button(result.copyable_summary or build_copyable_summary(result.to_json_dict()), label="Copy full summary", key=f"cp_tech_{result.image_sha256}")
         st.code(result.copyable_summary or build_copyable_summary(result.to_json_dict()), language="text")
         t1, t2 = st.columns(2, gap="medium")
         with t1:
@@ -707,7 +710,6 @@ def render_studio_result(
 def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_metrics: Optional[dict]) -> None:
     device = get_best_device()
     det_probe = probe_detector_availability()
-    track_summary = get_tracking_summary()
 
     with st.sidebar:
         st.markdown("### Recognition Settings")
@@ -733,20 +735,19 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
             api_key = st.text_input(f"{llm_provider} API Key", type="password") if llm_provider != "Local (No API Key)" else ""
         st.caption(f"Device: `{device_label(device)}` · Detector: `{'ready' if det_probe.available else 'offline whole-image'}`")
 
-    # Proper Studio page header (always rendered first, before uploader)
+    # Proper Studio page header (crisp, minimal — generous space)
     has_active = st.session_state.get("active_result") is not None
     st.markdown(
         '<div class="page-head">'
         '<div>'
-        '<div class="page-eyebrow">FieldLens Studio · Live Workbench</div>'
+        '<div class="page-eyebrow">FieldLens Studio</div>'
         '<h1 class="page-title">Identify <em>anything</em> in view.</h1>'
-        '<p class="page-sub">Upload a photograph or capture from webcam to run calibrated specialist recognition alongside open-world comparison and Grad-CAM++ attribution.</p>'
+        '<p class="page-sub">Upload a photo to get a classification, honest confidence, and activation map.</p>'
         "</div>"
         '<div class="studio-chips">'
-        f'<span class="st-chip live">{"● Active" if has_active else "○ Standby"}</span>'
+        f'<span class="st-chip live">{"● Active" if has_active else "○ Ready"}</span>'
         f'<span class="st-chip">{esc(device_label(device))}</span>'
-        f'<span class="st-chip">19 Trained · {len(tax.nodes)} Concepts</span>'
-        f'<span class="st-chip">{track_summary["total_logged"]} Saved</span>'
+        f'<span class="st-chip">19 Trained · {len(tax.nodes)} Total</span>'
         "</div>"
         "</div>",
         unsafe_allow_html=True,
@@ -762,7 +763,6 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
         )
     with cam_col:
         use_cam = st.toggle("Use webcam", value=False, key="studio_cam_toggle")
-        st.caption("Settings live in the left sidebar.")
     cam_photo = st.camera_input("Capture from webcam", label_visibility="collapsed") if use_cam else None
 
     active_name: Optional[str] = None
@@ -778,84 +778,45 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
             active_name, active_bytes = f"{sl.lower().replace(' ', '_')}{p.suffix}", p.read_bytes()
 
     if active_bytes is None or active_name is None:
-        # Useful interactive content ABOVE Example Specimens (zero ML loading)
         st.markdown(
             '<div class="studio-guide-grid">'
-            '<div class="sg-cell"><div class="sg-num">STEP 01</div><div class="sg-title">Drop or capture</div>'
-            '<p class="sg-desc">EXIF rotation, RGBA, CMYK, and grayscale files convert safely. Nothing uploads externally.</p></div>'
-            '<div class="sg-cell"><div class="sg-num">STEP 02</div><div class="sg-title">Dual-engine comparison</div>'
-            '<p class="sg-desc">Trained probes score 19 known classes while OpenCLIP / SigLIP check 267 concepts and flag conflicts.</p></div>'
-            '<div class="sg-cell"><div class="sg-num">STEP 03</div><div class="sg-title">Inspect &amp; verify</div>'
-            '<p class="sg-desc">Zoom, pan, blend Grad-CAM++ overlays, read honest uncertainty notes, and export annotated PNG or JSON.</p></div>'
+            '<div class="sg-cell"><div class="sg-num">01</div><div class="sg-title">Drop or capture</div>'
+            '<p class="sg-desc">Any angle, JPG / PNG / WebP.</p></div>'
+            '<div class="sg-cell"><div class="sg-num">02</div><div class="sg-title">Classify</div>'
+            '<p class="sg-desc">19 trained classes + 267 zero-shot.</p></div>'
+            '<div class="sg-cell"><div class="sg-num">03</div><div class="sg-title">Copy or inspect</div>'
+            '<p class="sg-desc">One-tap copy, heatmap, or PNG.</p></div>'
             "</div>",
             unsafe_allow_html=True,
         )
 
-        # Interactive "What can I upload?" scope explorer
         scope_guides = {
-            "Auto-Detect": (
-                "All 6 domains · Recommended",
-                "Routes automatically between 19 trained specialist classes and 227 open-vocabulary concepts.",
-                "Try: a parrot, mango, cracked asphalt, coffee cup, or houseplant.",
-            ),
-            "Animals & Birds": (
-                "10 trained · 80+ zero-shot",
-                "Trained on Butterfly, Cat, Chicken, Cow, Dog, Elephant, Horse, Sheep, Spider, Squirrel. Other wildlife (parrots, tigers, frogs, fish) routes to open-world.",
-                "Try: a golden retriever, macaw, monarch butterfly, or tree frog.",
-            ),
-            "Fruits & Produce": (
-                "4 trained · 50+ zero-shot",
-                "Trained on Apple, Banana, Mango, Orange (note: 75.2% training images are 100×100 cut-outs). Vegetables & exotic fruits run zero-shot.",
-                "Try: a ripe mango, pomegranate, avocado, or broccoli.",
-            ),
-            "Plants & Crops": (
-                "2 trained · 38 PlantVillage sub-labels",
-                "Separates host species guess, Healthy vs Diseased status, and experimental symptom patterns. Preliminary visual screening only.",
-                "Try: a spotted tomato leaf, sunflower, rose, or cactus.",
-            ),
-            "Roads & Damage": (
-                "3 trained · RDD2022",
-                "Trained on Cracks, Normal Roads, and Potholes. Cross-country accuracy varies steeply; severity grading is explicitly marked unsupported.",
-                "Try: a pothole, alligator cracking, or wet city street.",
-            ),
-            "Everyday Objects": (
-                "100% Open-Vocabulary",
-                "Vehicles, electronics, food, furniture, clothing, documents, architecture, and landscapes — no specialist training required.",
-                "Try: a bicycle, laptop, pizza slice, watch, or mountain ridge.",
-            ),
+            "Auto": ("Recommended", "Picks the right engine automatically.", "Dog · Macaw · Mango · Coffee cup"),
+            "Animals": ("10 trained · 80+ open", "Dog, Cat, Cow, Horse, Sheep, Chicken, Butterfly, Elephant, Spider, Squirrel.", "Try: parrot, fox, tiger"),
+            "Fruits": ("4 trained · 50+ open", "Apple, Banana, Mango, Orange — other produce runs zero-shot.", "Try: avocado, kiwi, tomato"),
+            "Crops": ("2 trained · 38 sub-labels", "Healthy vs Diseased + host species & symptom hints.", "Try: spotted leaf, sunflower"),
+            "Roads": ("3 trained · RDD2022", "Cracks, Normal Roads, Potholes (rough screening only).", "Try: pothole, wet street"),
+            "Objects": ("Zero-shot", "Vehicles, food, electronics, furniture, rooms & landscapes.", "Try: laptop, pizza, watch"),
         }
-        st.markdown('<div class="section-bar"><h4>What Can You Inspect?</h4><span>Interactive scope preview — pick a category</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-bar"><h4>What works best</h4><span>Tap to preview</span></div>', unsafe_allow_html=True)
         pick_sc = st.radio("Scope preview", list(scope_guides.keys()), horizontal=True, key="studio_scope_preview", label_visibility="collapsed")
         sc_badge, sc_body, sc_try = scope_guides[pick_sc]
-        c_left, c_right = st.columns([1.45, 0.95], gap="large")
-        with c_left:
-            st.markdown(
-                f'<div class="slab" style="margin-bottom:0.5rem;">'
-                f'<div class="slab-k">{esc(sc_badge)}</div>'
-                f'<p style="margin:0 0 0.55rem 0;color:#F4F2EC;font-size:0.93rem;line-height:1.55;">{esc(sc_body)}</p>'
-                f'<div style="font-family:var(--font-mono);font-size:0.74rem;color:#9A9D96;">{esc(sc_try)}</div>'
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-        with c_right:
-            st.markdown(
-                '<div class="slab" style="margin-bottom:0.5rem;">'
-                '<div class="slab-k">Active Session Configuration</div>'
-                f'<div style="font-size:0.84rem;color:#C9CBC3;line-height:1.75;">'
-                f'Model: <code>{esc(clip_model_name)}</code><br/>'
-                f'Scope: <code>{esc(domain_mode)}</code><br/>'
-                f'Detector: <code>{"local " + det_probe.backend if det_probe.available else "whole-image offline"}</code>'
-                f"</div></div>",
-                unsafe_allow_html=True,
-            )
+        st.markdown(
+            f'<div class="slab" style="margin-top:0.55rem;padding:1.25rem 1.35rem;">'
+            f'<div class="slab-k">{esc(sc_badge)} · {esc(clip_model_name)}</div>'
+            f'<p style="margin:0 0 0.45rem 0;color:#F4F2EC;font-size:0.95rem;line-height:1.5;">{esc(sc_body)}</p>'
+            f'<div style="font-family:var(--font-mono);font-size:0.74rem;color:#9A9D96;">{esc(sc_try)}</div>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
-        # Example Specimens moved cleanly below the workbench guide & scope explorer
-        st.markdown('<div class="section-bar"><h4>Example Specimens</h4><span>Committed train-split samples — click any button to run live inference</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-bar"><h4>Example specimens</h4><span>Tap to test live</span></div>', unsafe_allow_html=True)
         tiles = []
         for lbl, dom, path in SAMPLE_GALLERY:
             uri = thumb_data_uri(str(path), (380, 285))
             tiles.append(f'<div class="sample-tile"><img src="{uri}" alt="{esc(lbl)} sample" /><div class="sample-cap">{esc(lbl)}<span>{esc(dom)}</span></div></div>')
         st.markdown(f'<div class="sample-strip">{"".join(tiles)}</div>', unsafe_allow_html=True)
+        st.markdown('<div class="v-gap"></div>', unsafe_allow_html=True)
         bcols = st.columns(len(SAMPLE_GALLERY), gap="small")
         for i, (lbl, _, path) in enumerate(SAMPLE_GALLERY):
             if bcols[i].button(f"Inspect {lbl}", key=f"qs_{lbl}", width="stretch"):

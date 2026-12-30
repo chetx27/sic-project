@@ -141,13 +141,22 @@
     }
     @media (max-width: 780px) {
       .bar {
-        grid-template-columns: auto 1fr;
-        padding: 8px 2px 10px 2px;
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        row-gap: 10px;
+        padding: 10px 4px 12px 4px;
       }
-      .right { display: none; }
+      .left { grid-column: 1; grid-row: 1; }
+      .right { grid-column: 2; grid-row: 1; display: flex; }
+      .pill {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        width: 100%;
+        justify-content: flex-start;
+        padding: 5px 8px;
+      }
       .brand-home { display: none; }
-      .pill { justify-self: end; }
-      .item { padding: 7px 10px 11px 10px; font-size: 12px; }
+      .item { padding: 8px 12px 12px 12px; font-size: 12.5px; }
     }
   </style>
 </head>
@@ -176,6 +185,10 @@
       function send(type, payload) {
         window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, payload || {}), "*");
       }
+      function fitHeight() {
+        const h = window.innerWidth <= 780 ? 114 : 74;
+        send("streamlit:setFrameHeight", { height: h });
+      }
       function update(args) {
         const active = (args && args.active_page) || "studio";
         document.querySelectorAll(".item").forEach((b) => {
@@ -184,8 +197,9 @@
         });
         const chip = document.getElementById("status-chip");
         if (chip && args && args.status_label) chip.textContent = args.status_label;
-        send("streamlit:setFrameHeight", { height: 74 });
+        fitHeight();
       }
+      window.addEventListener("resize", fitHeight);
       document.querySelectorAll("[data-page]").forEach((btn) => {
         btn.addEventListener("click", () => {
           send("streamlit:setComponentValue", { value: { page: btn.dataset.page, nonce: Date.now() }, dataType: "json" });
@@ -195,7 +209,7 @@
         if (e.data && e.data.type === "streamlit:render") update(e.data.args);
       });
       send("streamlit:componentReady", { apiVersion: 1 });
-      send("streamlit:setFrameHeight", { height: 74 });
+      fitHeight();
     })();
   </script>
 </body>

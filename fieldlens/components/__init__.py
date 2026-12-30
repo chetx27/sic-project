@@ -21,6 +21,10 @@ _studio_canvas_component = components.declare_component(
     "fieldlens_studio_canvas",
     path=str(_COMPONENTS_ROOT / "studio_canvas"),
 )
+_copy_button_component = components.declare_component(
+    "fieldlens_copy_button",
+    path=str(_COMPONENTS_ROOT / "copy_button"),
+)
 
 
 def render_hero_experience(payload: Dict[str, Any], key: str = "fieldlens_hero") -> Optional[Dict[str, Any]]:
@@ -54,3 +58,8 @@ def render_studio_canvas(
         default=None,
         key=key,
     )
+
+
+def render_copy_button(text: str, label: str = "Copy result", key: str = "fieldlens_copy") -> None:
+    """Render a one-tap copy-to-clipboard button (works on desktop & mobile)."""
+    _copy_button_component(text=text, label=label, default=None, key=key)
