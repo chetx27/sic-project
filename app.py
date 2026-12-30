@@ -72,6 +72,54 @@ DOMAIN_SHOWCASE: List[Tuple[str, str, str, str]] = [
     ("roads", "Roads", "3 classes · RDD2022", "samples/classes/roads/Potholes.jpg"),
 ]
 
+DEFAULT_TRAINED_CLASSES: Dict[str, List[str]] = {
+    "animals": ["Butterfly", "Cat", "Chicken", "Cow", "Dog", "Elephant", "Horse", "Sheep", "Spider", "Squirrel"],
+    "fruits": ["Apple", "Banana", "Mango", "Orange"],
+    "crops": ["Diseased", "Healthy"],
+    "roads": ["Cracks", "Normal_Roads", "Potholes"],
+}
+
+
+def render_scope_disclaimer(trained_metrics: Optional[dict]) -> None:
+    """Render a persistent top banner distinguishing trained dataset classes from unsupported objects."""
+    domains_map: Dict[str, List[str]] = {}
+    metrics_domains = (trained_metrics or {}).get("domains", {})
+    for key in ("animals", "fruits", "crops", "roads"):
+        cls_list = metrics_domains.get(key, {}).get("classes") or DEFAULT_TRAINED_CLASSES[key]
+        domains_map[key] = [str(c) for c in cls_list]
+
+    total_classes = sum(len(v) for v in domains_map.values())
+    trained_rows = "".join(
+        f'<div><span class="scope-dom">{esc(dom.title())} ({len(clss)}):</span> '
+        f'{esc(", ".join(c.replace("_", " ") for c in clss))}</div>'
+        for dom, clss in domains_map.items()
+    )
+    st.markdown(
+        '<div role="note" aria-label="Trained dataset scope disclaimer" class="scope-banner">'
+        '<div class="scope-head">'
+        '<p class="scope-title">⚠ Scope Disclaimer: Trained models cover ONLY specific dataset classes — not all objects.</p>'
+        f'<span class="scope-badge">Trained Dataset Only · {total_classes} Classes</span>'
+        '</div>'
+        '<div class="scope-grid">'
+        '<div class="scope-col scope-col-in">'
+        f'<div class="scope-col-label">✓ Trained Dataset Classes ({len(domains_map)} Domains · {total_classes} Classes)</div>'
+        f'<div class="scope-list">{trained_rows}</div>'
+        '</div>'
+        '<div class="scope-col scope-col-out">'
+        '<div class="scope-col-label">✕ Not In Trained Dataset (Unsupported)</div>'
+        '<div class="scope-list">'
+        '<div>People, cars, buildings, rooms, documents, screenshots, cooked food, and any unlisted animal, plant, or fruit (e.g. strawberry, papaya, watermelon).</div>'
+        '<div><strong>Open-world distinction:</strong> outside objects are NOT recognized by the trained models — only <em>OpenCLIP Zero-Shot</em> provides exploratory guesses.</div>'
+        '</div>'
+        '</div>'
+        '</div>'
+        '<p class="scope-note">Uploading outside objects may still trigger a forced guess from the trained models. '
+        'Roads and crops results are automated estimates on dataset photos (PlantVillage lab leaves &amp; RDD2022 frames), '
+        'not professional inspections or agronomic diagnoses.</p>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
 STATUS_COLORS: Dict[str, str] = {
     "unreviewed": "#64748B",
     "accepted": "#34D399",
@@ -1010,6 +1058,8 @@ def main() -> None:
         f"</div></div>",
         unsafe_allow_html=True,
     )
+
+    render_scope_disclaimer(trained_metrics)
 
     tab_studio, tab_track, tab_data, tab_models, tab_batch, tab_agent = st.tabs(
         ["Studio", "Tracker", "Dataset", "Models", "Batch", "Assistant"]

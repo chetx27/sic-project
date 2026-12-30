@@ -585,6 +585,93 @@ div[data-testid="stImage"] img {
   margin-bottom: 1rem;
 }
 
+/* Top scope disclaimer: clearly separates trained dataset classes from unsupported objects */
+.scope-banner {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.11), rgba(16, 20, 29, 0.96));
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  border-left: 4px solid var(--warn);
+  border-radius: var(--r-md);
+  padding: 0.95rem 1.2rem;
+  margin-bottom: 1.2rem;
+}
+.scope-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+.scope-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #FEF3C7;
+  margin: 0;
+  line-height: 1.25;
+}
+.scope-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #FCD34D;
+  white-space: nowrap;
+}
+.scope-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr;
+  gap: 0.85rem;
+}
+@media (max-width: 820px) {
+  .scope-grid { grid-template-columns: 1fr; }
+}
+.scope-col {
+  background: rgba(8, 10, 15, 0.55);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 0.7rem 0.9rem;
+}
+.scope-col-in {
+  border-color: rgba(52, 211, 153, 0.30);
+}
+.scope-col-out {
+  border-color: rgba(248, 113, 113, 0.30);
+}
+.scope-col-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 0.45rem;
+}
+.scope-col-in .scope-col-label { color: #6EE7B7; }
+.scope-col-out .scope-col-label { color: #FCA5A5; }
+.scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.8rem;
+  color: #E2E8F0;
+  line-height: 1.38;
+}
+.scope-dom {
+  color: #FFFFFF;
+  font-weight: 600;
+}
+.scope-note {
+  margin: 0.65rem 0 0 0;
+  font-size: 0.77rem;
+  color: #FDE68A;
+  line-height: 1.4;
+}
+
 .activity-list {
   display: flex;
   flex-direction: column;
