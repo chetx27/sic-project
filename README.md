@@ -1,6 +1,6 @@
-# Aperture Vision
+# FieldLens
 
-**Pure-Python computer vision inspection studio** combining **PyTorch**, **OpenCLIP (`ViT-B-32` / `ViT-B-16` / `ViT-L-14`)**, **timm (`ConvNeXt-Base` / `ConvNeXt-Small` / `EfficientNetV2-S`)**, **calibrated dual-backbone fusion classifiers**, **true Grad-CAM attribution**, and a grounded **Evidence Assistant** — served through **Streamlit** with zero TypeScript, JavaScript, React, or Node.js required.
+**Pure-Python visual identifier & inspection studio** (Warm Editorial Light UI) combining **Google SigLIP 2 / SigLIP**, **OpenCLIP (`ViT-B-32` / `ViT-L-14`)**, **timm (`ConvNeXt-Base` / `ConvNeXt-Small` / `EfficientNetV2-S`)**, **calibrated 19-class dataset classifiers**, **108 open-world everyday labels**, **true Grad-CAM++ attribution**, an interactive **Spot the Class** quiz, and a Colab script for expanding with **Hugging Face Hub datasets** — served via **Streamlit**.
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C?logo=pytorch&logoColor=white)
@@ -13,7 +13,9 @@
 ## Highlights
 
 - **Lazy loading (idle until upload):** Opening the app never downloads or runs PyTorch weights on its own. Models load once on demand via `@st.cache_resource` only after you upload an image, capture from webcam, or explicitly click a sample.
-- **Fixes the Mango vs Apple failure mode:** ImageNet-1K and COCO-80 omit plain `"mango"` and crop-disease classes, forcing mangoes into `"apple"` or `"Granny Smith"`. Aperture pairs a **calibrated domain classifier** (`fruits` / `animals` / `crops` / `roads`) with **OpenCLIP multi-template zero-shot recognition** so real mangoes resolve directly to **Mango**.
+- **Fixes the Mango vs Apple failure mode & expands open-world coverage:** ImageNet-1K and COCO-80 omit plain `"mango"` and crop-disease classes. FieldLens pairs **calibrated 19-class dataset heads** (`animals` / `fruits` / `crops` / `roads`) with **108-label multi-template SigLIP 2 / SigLIP / OpenCLIP zero-shot recognition**, routing unlisted objects cleanly to open-world mode instead of forcing them into 19 classes.
+- **Broader Hugging Face training script (`scripts/train_hf_colab.py`):** Pulls verified Hugging Face Hub datasets (`Rapidata/Animals-10`, `timm/oxford-iiit-pet`, `PedroSampaio/fruits-360`, `mohanty/PlantVillage`, `vasilisy/road-crack-dataset`, `ethz/food101`) to train SigLIP 2 probes on a free Colab GPU.
+- **Interactive Warm Editorial Light Studio:** Features an on-demand Upload Guide, **Interactive Domain Explorer** (model vs. shortcut baseline + 19 real class thumbnails with F1), **Confidence Threshold Simulator**, and **Spot the Class** mystery photo quiz — all with zero model load until you upload or click inspect.
 - **5-model CLIP/ConvNeXt/Fusion + 5-CNN transfer benchmark:** Compares `clip_linear`, `clip_mlp`, `convnext_linear`, `fusion_linear`, and `fusion_mlp` (`scripts/train_proper.py`) **plus** `MobileNetV2`, `MobileNetV3-Large`, `EfficientNetB0`, `ResNet50`, and `DenseNet121` (`scripts/benchmark_cnns.py`, reporting ROC-AUC, weighted F1, ECE, params, MB, MPS & CPU latency) on identical leak-free splits.
 - **True Grad-CAM & Grad-CAM++ explainability:** Gradient-weighted Class Activation Maps (`pytorch-grad-cam`) with method toggle (`Grad-CAM` / `Grad-CAM++`), target-class picker (top-1..5 `timm`), peak quadrant, center/border energy ratio, colormaps, and opacity control.
 - **Similar-image retrieval (train split only):** Precomputed OpenCLIP `ViT-B-32` retrieval index (`models/retrieval_index.npz`, `7,400` train images — zero val/test leakage) displays the top-5 closest training neighbors with cosine similarity.

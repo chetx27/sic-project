@@ -26,9 +26,11 @@ DEFAULT_OPENCLIP_MODEL = "ViT-B-32"
 DEFAULT_OPENCLIP_PRETRAINED = "laion2b_s34b_b79k"
 
 OPENCLIP_CHOICES: Dict[str, Tuple[str, str]] = {
-    "ViT-B-32 (trained probes + zero-shot, fastest)": ("ViT-B-32", "laion2b_s34b_b79k"),
-    "ViT-B-16 (zero-shot only, sharp)": ("ViT-B-16", "laion2b_s34b_b88k"),
-    "ViT-L-14 (zero-shot only, largest)": ("ViT-L-14", "datacomp_xl_s13b_b90k"),
+    "ViT-B-32 · Fast + Trained 19-class probes": ("ViT-B-32", "laion2b_s34b_b79k"),
+    "SigLIP 2 Base · Sharp open-world (HF)": ("ViT-B-16-SigLIP2", "webli"),
+    "SigLIP Base · Balanced open-world (HF)": ("ViT-B-16-SigLIP", "webli"),
+    "ViT-L-14 · High accuracy (DataComp-XL)": ("ViT-L-14", "datacomp_xl_s13b_b90k"),
+    "SigLIP SO400M-384 · Highest accuracy (heavy)": ("ViT-SO400M-14-SigLIP-384", "webli"),
 }
 
 MODELS_DIR = PROJECT_ROOT / "models" / "classifiers"
@@ -57,38 +59,54 @@ BACKBONE_CHOICES: Dict[str, Tuple[str, int]] = {
     "EfficientNetV2-S (IN21K→1K, 384px)": ("tf_efficientnetv2_s.in21k_ft_in1k", 384),
 }
 
-# Broad real-world candidate labels covering repository domains + exotic fruits/objects
-# so OpenCLIP never forces a Mango, Papaya, or Screenshot into an unrelated bucket.
+# Broad 95+ everyday open-world label bank so FieldLens answers accurately for
+# virtually any real-world photo instead of forcing unlisted objects into 19 classes.
 DOMAIN_LABELS: Dict[str, List[str]] = {
     "All Domains (Auto)": [
-        # Fruits (core + tropical/common)
-        "mango", "apple", "banana", "orange", "strawberry", "papaya",
-        "pineapple", "watermelon", "grapes", "pomegranate", "guava", "lemon", "pear", "peach",
-        # Roads
+        # Trained dataset: Fruits (4) + broader produce & fruits
+        "mango", "apple", "banana", "orange",
+        "strawberry", "papaya", "pineapple", "watermelon", "grapes", "pomegranate",
+        "guava", "lemon", "lime", "pear", "peach", "plum", "kiwi", "avocado",
+        "blueberry", "cherry", "coconut", "fig", "lychee", "tomato", "potato",
+        "onion", "carrot", "broccoli", "chili pepper", "corn cob", "cucumber",
+        # Trained dataset: Roads (3) + broader street scenes
         "pothole in an asphalt road", "cracks in an asphalt road", "normal clean paved road",
-        # Crops
-        "diseased plant leaf with spots or blight", "healthy green plant leaf",
-        # Animals
+        "flooded street", "dirt or gravel road", "crosswalk on a street", "traffic sign", "speed bump",
+        # Trained dataset: Crops (2) + broader plants
+        "diseased plant leaf with brown spots, yellowing, or blight",
+        "healthy undamaged green plant leaf",
+        "flower", "tree", "grass lawn", "potted houseplant", "mushroom",
+        # Trained dataset: Animals (10) + broader pets & wildlife
         "butterfly", "cat", "chicken", "cow", "dog", "elephant", "horse", "sheep", "spider", "squirrel",
-        # Outside / general
-        "human portrait", "car or vehicle", "laptop or phone screen", "building or room", "cooked food dish",
+        "tiger", "lion", "bear", "deer", "monkey", "rabbit", "bird", "duck", "owl",
+        "eagle", "fish", "snake", "turtle", "frog", "goat", "pig", "fox", "zebra", "giraffe", "panda", "wolf",
+        # Everyday objects, vehicles, people & scenes
+        "human portrait", "group of people", "car", "motorcycle", "bicycle", "bus", "truck",
+        "airplane", "train", "boat", "building exterior", "indoor room", "chair or sofa",
+        "laptop or computer", "smartphone", "book or printed document", "chart or screenshot",
+        "cooked food dish", "pizza", "burger or sandwich", "cake or dessert", "coffee cup or drink",
+        "shoe or sneaker", "clothing", "watch", "backpack or bag", "glasses", "headphones",
+        "mountain or landscape", "beach or ocean", "sunset sky",
     ],
     "Fruits": [
-        "mango", "apple", "banana", "orange", "strawberry", "papaya",
-        "pineapple", "watermelon", "grapes", "pomegranate", "guava", "lemon", "pear", "peach",
+        "mango", "apple", "banana", "orange", "strawberry", "papaya", "pineapple",
+        "watermelon", "grapes", "pomegranate", "guava", "lemon", "lime", "pear",
+        "peach", "plum", "kiwi", "avocado", "blueberry", "cherry", "coconut", "fig", "lychee",
     ],
     "Roads": [
         "cracks in an asphalt road",
         "normal clean paved road without damage",
         "pothole in an asphalt road",
+        "flooded street",
+        "dirt or gravel road",
     ],
     "Crops": [
-        "diseased plant leaf with spots, rust, or blight",
-        "healthy green plant leaf",
+        "diseased plant leaf with brown spots, yellowing, or blight",
+        "healthy undamaged green plant leaf",
     ],
     "Animals": [
-        "butterfly", "cat", "chicken", "cow", "dog",
-        "elephant", "horse", "sheep", "spider", "squirrel",
+        "butterfly", "cat", "chicken", "cow", "dog", "elephant", "horse", "sheep", "spider", "squirrel",
+        "tiger", "lion", "bear", "deer", "monkey", "rabbit", "bird", "duck", "goat", "pig", "fox", "wolf",
     ],
 }
 
@@ -101,8 +119,10 @@ REFERENCE_MAP: Dict[str, str] = {
     "normal clean paved road without damage": "roads/Normal_Roads",
     "normal clean paved road": "roads/Normal_Roads",
     "pothole in an asphalt road": "roads/Potholes",
+    "diseased plant leaf with brown spots, yellowing, or blight": "crops/Diseased",
     "diseased plant leaf with spots, rust, or blight": "crops/Diseased",
     "diseased plant leaf with spots or blight": "crops/Diseased",
+    "healthy undamaged green plant leaf": "crops/Healthy",
     "healthy green plant leaf": "crops/Healthy",
     "butterfly": "animals/Butterfly",
     "cat": "animals/Cat",
@@ -181,6 +201,9 @@ class ClassificationResult:
     cam_target_label: Optional[str] = None
     neighbors: Optional[List[RetrievalNeighbor]] = None
     image_sha256: Optional[str] = None
+    verdict_kind: str = "trained_match"
+    open_world_outside_trained: bool = False
+    siglip_max_sigmoid: Optional[float] = None
 
     def to_json_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -599,7 +622,13 @@ def classify_image(
         txt_feat = torch.stack(text_embs, dim=0)
 
         logit_scale = clip_model.logit_scale.exp().clamp(max=100.0)
-        clip_probs = (logit_scale * img_feat @ txt_feat.T).softmax(dim=-1)[0].cpu().numpy()
+        raw_logits = logit_scale * img_feat @ txt_feat.T
+        logit_bias = getattr(clip_model, "logit_bias", None)
+        siglip_max_sigmoid: Optional[float] = None
+        if logit_bias is not None:
+            raw_logits = raw_logits + logit_bias
+            siglip_max_sigmoid = round(float(torch.sigmoid(raw_logits[0]).max().item()), 4)
+        clip_probs = raw_logits.softmax(dim=-1)[0].cpu().numpy()
     clip_forward_ms = (time.perf_counter() - t2) * 1000.0
 
     c_idx = np.argsort(clip_probs)[::-1][:5]
@@ -613,22 +642,29 @@ def classify_image(
     ]
     clip_ent = normalized_entropy(clip_probs.tolist())
 
-    # 3b. Real calibrated winning domain model (CLIP / ConvNeXt / Fusion linear or MLP)
+    # 3b. Real calibrated winning domain model (respects explicit domain_mode override!)
     trained_domain: Optional[str] = None
     trained_domain_prob: Optional[float] = None
     trained_ood_distance: Optional[float] = None
     trained_is_ood = False
     trained_top5: Optional[List[RankedPrediction]] = None
     trained_warning: Optional[str] = None
+    explicit_domain = domain_mode.lower() if domain_mode in ("Animals", "Fruits", "Crops", "Roads") else None
     if trained_probes and "router" in trained_probes:
         router_backbone = str(trained_probes["router"]["backbone"])
         if clip_model_label.startswith(f"{router_backbone}/"):
             clip_vec = img_feat[0].cpu().numpy().astype(np.float32)
             r_top5, r_dist, r_ood = _score_probe(clip_vec, trained_probes["router"])
-            trained_domain = r_top5[0].label
-            trained_domain_prob = r_top5[0].probability
-            trained_ood_distance = r_dist
-            trained_is_ood = r_ood
+            if explicit_domain and explicit_domain in trained_probes:
+                trained_domain = explicit_domain
+                trained_domain_prob = next((p.probability for p in r_top5 if p.label == explicit_domain), 1.0)
+                trained_ood_distance = r_dist
+                trained_is_ood = False
+            else:
+                trained_domain = r_top5[0].label
+                trained_domain_prob = r_top5[0].probability
+                trained_ood_distance = r_dist
+                trained_is_ood = r_ood
             if trained_domain in trained_probes:
                 d_probe = trained_probes[trained_domain]
                 fmode = str(d_probe.get("feature_mode", "clip"))
@@ -649,12 +685,12 @@ def classify_image(
                 if d_vec is not None:
                     d_top5, d_dist, d_ood = _score_probe(d_vec, d_probe)
                     trained_top5 = d_top5
-                    trained_ood_distance = max(r_dist, d_dist)
-                    trained_is_ood = bool(r_ood or d_ood)
+                    trained_ood_distance = d_dist if explicit_domain else max(r_dist, d_dist)
+                    trained_is_ood = bool(d_ood if explicit_domain else (r_ood or d_ood))
                     trained_warning = SHORTCUT_CAVEATS.get(trained_domain)
                 else:
                     trained_warning = (
-                        f"Winning {trained_domain} model uses {fmode} features; select ConvNeXt-Base to activate it."
+                        f"Winning {trained_domain} model uses {fmode} features; switch Attribution Backbone to ConvNeXt-Base to activate it."
                     )
 
     # 3c. Similar training-split image retrieval (OpenCLIP ViT-B-32 space only)
@@ -688,17 +724,47 @@ def classify_image(
             gradcam_error = f"{type(exc).__name__}: {exc}"
         gradcam_ms = (time.perf_counter() - t3) * 1000.0
 
-    # Use calibrated domain model as primary when in-domain and no custom labels override it;
-    # otherwise fall back transparently to OpenCLIP zero-shot.
-    if trained_top5 and not trained_is_ood and not extra and (trained_domain_prob or 0.0) >= 0.70:
+    # 3-state verdict routing:
+    #   1. trained_match  -> in-scope 19-class calibrated head (unless open-world detects an unlisted object)
+    #   2. open_world     -> zero-shot SigLIP / OpenCLIP across 95+ labels
+    #   3. uncertain      -> low confidence (< 50% relative or low SigLIP match)
+    top_clip_lbl = clip_top5[0].label.lower().strip()
+    top_clip_in_trained = top_clip_lbl in REFERENCE_MAP
+    open_world_override = (
+        explicit_domain is None
+        and not top_clip_in_trained
+        and (
+            clip_top5[0].probability >= 0.65
+            or (siglip_max_sigmoid is not None and siglip_max_sigmoid >= 0.40)
+        )
+    )
+    use_trained = (
+        trained_top5 is not None
+        and not trained_is_ood
+        and not extra
+        and not open_world_override
+        and (explicit_domain is not None or (trained_domain_prob or 0.0) >= 0.70)
+    )
+    if use_trained:
         primary = trained_top5[0]
         primary_src = f"Trained {trained_domain} model ({trained_probes[trained_domain]['feature_mode']} {trained_probes[trained_domain]['model_kind']})"
+        verdict_kind = "trained_match"
+        outside_trained = False
     else:
         primary = clip_top5[0]
-        primary_src = f"OpenCLIP Zero-Shot ({clip_model_label})"
-    is_uncertain = primary.probability < 0.60
+        vlm_tag = "SigLIP" if "siglip" in clip_model_label.lower() else "OpenCLIP"
+        primary_src = f"{vlm_tag} Zero-Shot ({clip_model_label})"
+        outside_trained = not top_clip_in_trained
+        verdict_kind = "open_world"
+
+    conf_floor = 0.50 if verdict_kind == "open_world" else 0.60
+    is_uncertain = primary.probability < conf_floor
+    if siglip_max_sigmoid is not None and siglip_max_sigmoid < 0.08:
+        is_uncertain = True
+    if is_uncertain:
+        verdict_kind = "uncertain"
     uncertainty_reason = (
-        f"Top score is {primary.percentage:.1f}% (< 60% threshold); inspect alternatives and Grad-CAM."
+        f"Top score is {primary.percentage:.1f}% (< {int(conf_floor * 100)}% threshold); check alternatives or try SigLIP 2 / Custom Labels."
         if is_uncertain
         else None
     )
@@ -742,5 +808,8 @@ def classify_image(
         cam_target_label=cam_target_label,
         neighbors=neighbors,
         image_sha256=image_sha256,
+        verdict_kind=verdict_kind,
+        open_world_outside_trained=outside_trained,
+        siglip_max_sigmoid=siglip_max_sigmoid,
     )
     return result, gradcam_overlay, cropped_u8
