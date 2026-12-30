@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldLens Dataset Provenance Globe</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080909 !important;
+      background-color: #080909 !important;
+      font-family: 'Inter Tight', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      color-scheme: dark;
+      overflow: hidden;
+    }
+
+    .wrap {
+      --bg: #080909;
+      --ink: #F4F2EC;
+      --ink-2: #C9CBC3;
+      --muted: #9A9D96;
+      --line: rgba(244, 242, 236, 0.11);
+      --lime: #D7F36A;
+      --fade-end: #080909;
+      --panel-bg: rgba(17, 19, 18, 0.84);
+
+      position: relative;
+      width: 100%;
+      padding: 26px 20px 0 20px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      overflow: hidden;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .wrap.light {
+      --bg: #ffffff;
+      --ink: #171717;
+      --ink-2: #404040;
+      --muted: #525252;
+      --line: rgba(0, 0, 0, 0.10);
+      --lime: #1d4ed8;
+      --fade-end: #ffffff;
+      --panel-bg: rgba(255, 255, 255, 0.90);
+    }
+
+    .header {
+      position: relative;
+      z-index: 20;
+      max-width: 600px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .title {
+      margin: 0;
+      font-size: clamp(1.3rem, 2.5vw, 1.85rem);
+      font-weight: 600;
+      letter-spacing: -0.028em;
+      color: var(--ink);
+    }
+    .sub {
+      margin: 8px auto 0 auto;
+      font-size: clamp(0.84rem, 1.3vw, 0.94rem);
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 520px;
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      height: 410px;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+    }
+    .canvas-stage:active { cursor: grabbing; }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Bottom gradient fade matching Aceternity GlobeDemo */
+    .fade-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 112px;
+      pointer-events: none;
+      z-index: 15;
+      background: linear-gradient(to bottom, transparent, var(--fade-end));
+    }
+
+    .toolbar {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      appearance: none;
+      background: var(--panel-bg);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 5px 10px;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease;
+    }
+    .ctrl-btn:hover,
+    .ctrl-btn:focus-visible {
+      border-color: var(--lime);
+      color: var(--lime);
+      outline: none;
+    }
+
+    .tooltip {
+      position: absolute;
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -125%);
+      background: var(--panel-bg);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      padding: 6px 10px;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      white-space: nowrap;
+      transition: opacity 0.14s ease;
+    }
+    .tooltip strong { color: #38bdf8; }
+    .wrap.light .tooltip strong { color: #1d4ed8; }
+
+    .legend {
+      position: relative;
+      z-index: 25;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 16px;
+      padding: 0 8px 14px 8px;
+      font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+    .leg-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .note {
+      position: relative;
+      z-index: 25;
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 12px 16px 12px;
+      opacity: 0.85;
+    }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 20px 10px 0 10px; }
+      .canvas-stage { height: 310px; }
+      .fade-bottom { height: 74px; }
+      .toolbar { top: 8px; right: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="wrap" role="region" aria-label="Interactive 3D globe of RDD2022 source countries">
+    <div class="toolbar">
+      <button type="button" class="ctrl-btn" id="btn-toggle" title="Pause or resume rotation">Pause</button>
+      <button type="button" class="ctrl-btn" id="btn-theme" title="Toggle light or dark globe view">Light</button>
+    </div>
+
+    <div class="header">
+      <h2 class="title" id="title">Where our road dataset comes from</h2>
+      <p class="sub" id="sub">
+        1,500 road-damage images in data/manifest.csv come from six RDD2022 countries. Drag to rotate or hover a marker.
+      </p>
+    </div>
+
+    <div class="canvas-stage" id="stage">
+      <canvas id="globe-canvas" aria-hidden="true"></canvas>
+      <div class="tooltip" id="tooltip"></div>
+      <div class="fade-bottom"></div>
+    </div>
+
+    <div class="legend" id="legend"></div>
+    <div class="note" id="note">
+      Approximate country centers for RDD2022 provenance — not live user traffic or model deployment telemetry.
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const wrap = document.getElementById("wrap");
+      const stage = document.getElementById("stage");
+      const canvas = document.getElementById("globe-canvas");
+      const ctx = canvas.getContext("2d");
+      const tooltip = document.getElementById("tooltip");
+      const titleEl = document.getElementById("title");
+      const subEl = document.getElementById("sub");
+      const noteEl = document.getElementById("note");
+      const legendEl = document.getElementById("legend");
+      const btnToggle = document.getElementById("btn-toggle");
+      const btnTheme = document.getElementById("btn-theme");
+
+      const reduceMotionQuery = window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+      function isReducedMotion() {
+        return !!(reduceMotionQuery && reduceMotionQuery.matches);
+      }
+
+      // Utility functions exported conceptually from Aceternity globe.tsx
+      function hexToRgb(hex) {
+        const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
+        const expanded = String(hex).replace(shorthandRegex, (_, r, g, b) => r + r + g + g + b + b);
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(expanded);
+        return result
+          ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) }
+          : { r: 6, g: 182, b: 212 };
+      }
+
+      function genRandomNumbers(min, max, count) {
+        const arr = [];
+        const cap = Math.min(count, max - min);
+        while (arr.length < cap) {
+          const r = Math.floor(Math.random() * (max - min)) + min;
+          if (arr.indexOf(r) === -1) arr.push(r);
+        }
+        return arr;
+      }
+
+      // Compact offline world land polygons (zero external fetch / zero CDN)
+      const CONTINENTS = [
+        [[-168,66],[-162,70],[-140,70],[-125,70],[-110,68],[-95,69],[-80,63],[-64,60],[-55,51],[-64,45],[-70,42],[-75,35],[-81,25],[-83,29],[-90,29],[-97,26],[-96,19],[-88,21],[-84,10],[-79,9],[-85,12],[-92,15],[-105,20],[-112,24],[-117,32],[-122,38],[-124,48],[-135,57],[-152,60],[-165,61]],
+        [[-45,60],[-35,66],[-20,72],[-18,80],[-35,83],[-55,81],[-68,76],[-54,67]],
+        [[-79,9],[-72,11],[-62,10],[-51,3],[-35,-6],[-38,-14],[-42,-23],[-48,-28],[-53,-34],[-58,-38],[-65,-42],[-67,-54],[-73,-53],[-75,-45],[-71,-30],[-71,-18],[-81,-5],[-78,2]],
+        [[-9,37],[-9,43],[-2,43],[-4,48],[2,51],[8,54],[10,58],[5,61],[11,65],[20,70],[31,70],[40,67],[42,58],[38,47],[29,46],[26,41],[22,37],[16,40],[12,44],[6,43],[0,39],[-5,36]],
+        [[-6,50],[2,51],[1,55],[-4,58],[-6,55]],
+        [[-17,15],[-13,28],[-6,36],[10,37],[18,32],[25,31],[33,31],[43,12],[51,11],[41,-3],[40,-15],[35,-24],[28,-33],[18,-34],[14,-22],[12,-6],[8,4],[0,5],[-8,5],[-16,11]],
+        [[44,-25],[47,-14],[50,-16],[47,-25]],
+        [[26,41],[38,47],[42,58],[40,67],[60,70],[85,73],[110,73],[140,70],[168,66],[172,62],[158,52],[140,54],[136,44],[129,38],[122,38],[122,31],[120,24],[110,20],[105,10],[101,3],[98,14],[90,22],[80,10],[77,8],[72,20],[66,25],[57,26],[59,21],[50,14],[43,13],[34,30],[36,37]],
+        [[130,32],[135,34],[141,38],[145,44],[141,45],[138,37],[132,34]],
+        [[96,5],[105,-6],[115,-8],[125,-6],[120,0],[112,2],[101,0]],
+        [[114,-22],[122,-16],[131,-12],[136,-12],[142,-11],[146,-18],[153,-27],[151,-34],[142,-38],[132,-32],[122,-34],[115,-34],[113,-26]],
+        [[167,-46],[173,-41],[178,-37],[174,-35],[172,-40],[169,-44]],
+      ];
+
+      function pointInPoly(lng, lat, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i][0], yi = poly[i][1];
+          const xj = poly[j][0], yj = poly[j][1];
+          const intersect = ((yi > lat) !== (yj > lat)) && (lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      // Precompute hex-staggered dotted land points in unit-sphere 3D space
+      const DEG = Math.PI / 180;
+      const landPoints = [];
+      for (let lat = -54; lat <= 80; lat += 3.2) {
+        const cosLat = Math.max(0.22, Math.cos(lat * DEG));
+        const stepLng = 3.2 / cosLat;
+        const offset = (Math.round(lat / 3.2) % 2) * (stepLng * 0.5);
+        for (let lng = -180; lng < 180; lng += stepLng) {
+          const lo = lng + offset;
+          let onLand = false;
+          for (let p = 0; p < CONTINENTS.length; p++) {
+            if (pointInPoly(lo, lat, CONTINENTS[p])) {
+              onLand = true;
+              break;
+            }
+          }
+          if (onLand) {
+            landPoints.push(latLngToVec(lat, lo));
+          }
+        }
+      }
+
+      function latLngToVec(lat, lng) {
+        const phi = lat * DEG;
+        const lam = lng * DEG;
+        return {
+          x: Math.cos(phi) * Math.sin(lam),
+          y: Math.sin(phi),
+          z: Math.cos(phi) * Math.cos(lam),
+        };
+      }
+
+      function slerp(a, b, t) {
+        const dot = Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z));
+        const omega = Math.acos(dot);
+        if (omega < 1e-4) return { x: a.x, y: a.y, z: a.z };
+        const s = Math.sin(omega);
+        const w1 = Math.sin((1 - t) * omega) / s;
+        const w2 = Math.sin(t * omega) / s;
+        return {
+          x: a.x * w1 + b.x * w2,
+          y: a.y * w1 + b.y * w2,
+          z: a.z * w1 + b.z * w2,
+        };
+      }
+
+      // Default real RDD2022 source markers from data/manifest.csv
+      const DEFAULT_MARKERS = [
+        { name: "India", lat: 20.59, lng: 78.96, count: 475, note: "train & test", color: "#06b6d4" },
+        { name: "Norway", lat: 60.47, lng: 8.47, count: 346, note: "absent from test split", color: "#3b82f6" },
+        { name: "Japan", lat: 36.20, lng: 138.25, count: 267, note: "train & test", color: "#6366f1" },
+        { name: "China", lat: 35.86, lng: 104.20, count: 151, note: "drone/motorbike absent in test", color: "#06b6d4" },
+        { name: "United States", lat: 39.83, lng: -98.58, count: 140, note: "train & test", color: "#3b82f6" },
+        { name: "Czech Republic", lat: 49.82, lng: 15.47, count: 121, note: "train & test", color: "#6366f1" },
+      ];
+
+      const DEFAULT_ARCS = [
+        { order: 1, startLat: 20.59, startLng: 78.96, endLat: 36.20, endLng: 138.25, arcAlt: 0.28, color: "#06b6d4" },
+        { order: 2, startLat: 20.59, startLng: 78.96, endLat: 49.82, endLng: 15.47, arcAlt: 0.26, color: "#3b82f6" },
+        { order: 3, startLat: 49.82, startLng: 15.47, endLat: 60.47, endLng: 8.47, arcAlt: 0.14, color: "#6366f1" },
+        { order: 4, startLat: 35.86, startLng: 104.20, endLat: 36.20, endLng: 138.25, arcAlt: 0.16, color: "#06b6d4" },
+        { order: 5, startLat: 60.47, startLng: 8.47, endLat: 39.83, endLng: -98.58, arcAlt: 0.42, color: "#3b82f6" },
+        { order: 6, startLat: 36.20, startLng: 138.25, endLat: 39.83, endLng: -98.58, arcAlt: 0.46, color: "#6366f1" },
+        { order: 7, startLat: 20.59, startLng: 78.96, endLat: 35.86, endLng: 104.20, arcAlt: 0.18, color: "#06b6d4" },
+      ];
+
+      let markers = DEFAULT_MARKERS.slice();
+      let arcs = DEFAULT_ARCS.slice();
+      let arcSamples = [];
+      let markerVecs = [];
+      let activeRings = [];
+
+      // Camera rotation centered around Europe / India / East Asia
+      let rotLng = -55 * DEG;
+      let rotLat = 26 * DEG;
+      let paused = isReducedMotion();
+      let dragging = false;
+      let lastDrag = { x: 0, y: 0 };
+      let hoveredIdx = -1;
+      let projectedMarkers = [];
+      let lastRingTime = 0;
+      let ringTimer = null;
+      let rafId = null;
+      let width = 640;
+      let height = 410;
+      let lastFrameH = 0;
+      let lastSig = "";
+
+      function send(type, payload) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, payload || {}),
+          "*"
+        );
+      }
+
+      function reportHeight() {
+        const h = Math.ceil(wrap.getBoundingClientRect().height) + 4;
+        if (h > 120 && h !== lastFrameH) {
+          lastFrameH = h;
+          send("streamlit:setFrameHeight", { height: h });
+        }
+      }
+
+      function rebuildGeometry() {
+        markerVecs = markers.map((m) => ({
+          data: m,
+          vec: latLngToVec(m.lat, m.lng),
+          rgb: hexToRgb(m.color || "#3b82f6"),
+        }));
+        arcSamples = arcs.map((arc) => {
+          const a = latLngToVec(arc.startLat, arc.startLng);
+          const b = latLngToVec(arc.endLat, arc.endLng);
+          const pts = [];
+          const steps = 44;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const p = slerp(a, b, t);
+            const r = 1 + Math.sin(t * Math.PI) * (arc.arcAlt || 0.25);
+            pts.push({ x: p.x * r, y: p.y * r, z: p.z * r });
+          }
+          return { arc, pts, rgb: hexToRgb(arc.color || "#06b6d4") };
+        });
+
+        while (legendEl.firstChild) legendEl.removeChild(legendEl.firstChild);
+        markers.forEach((m) => {
+          const item = document.createElement("span");
+          item.className = "leg-item";
+          const dot = document.createElement("span");
+          dot.className = "leg-dot";
+          dot.style.background = m.color || "#3b82f6";
+          item.appendChild(dot);
+          const txt = document.createTextNode(`${m.name} (${m.count})`);
+          item.appendChild(txt);
+          legendEl.appendChild(item);
+        });
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(240, stage.clientWidth);
+        height = Math.max(240, stage.clientHeight);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function rotateVec(v, cosLng, sinLng, cosLat, sinLat) {
+        const x1 = v.x * cosLng + v.z * sinLng;
+        const z1 = -v.x * sinLng + v.z * cosLng;
+        const y2 = v.y * cosLat - z1 * sinLat;
+        const z2 = v.y * sinLat + z1 * cosLat;
+        return { x: x1, y: y2, z: z2 };
+      }
+
+      function draw(now) {
+        rafId = null;
+        if (!paused && !dragging && !isReducedMotion()) {
+          rotLng += 0.0024; // gentle autoRotateSpeed ~0.5
+        }
+
+        const cx = width * 0.5;
+        const cy = height * 0.58; // slight lower offset framing like Aceternity
+        const R = Math.min(width * 0.44, height * 0.58, 225);
+        const cosLng = Math.cos(rotLng), sinLng = Math.sin(rotLng);
+        const cosLat = Math.cos(rotLat), sinLat = Math.sin(rotLat);
+
+        ctx.clearRect(0, 0, width, height);
+
+        // Soft atmospheric halo (atmosphereColor: #FFFFFF, altitude: 0.1)
+        const atmo = ctx.createRadialGradient(cx, cy, R * 0.94, cx, cy, R * 1.18);
+        atmo.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+        atmo.addColorStop(0.55, "rgba(255, 255, 255, 0.08)");
+        atmo.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = atmo;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 1.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ocean sphere (#062056 with ambient #38bdf8 + directional highlights)
+        const sphereGrad = ctx.createRadialGradient(
+          cx - R * 0.34, cy - R * 0.34, R * 0.12,
+          cx, cy, R
+        );
+        sphereGrad.addColorStop(0, "#144291");
+        sphereGrad.addColorStop(0.45, "#062056");
+        sphereGrad.addColorStop(1, "#030f2c");
+        ctx.fillStyle = sphereGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle rim highlight
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Dotted continental polygons (polygonColor: rgba(255,255,255,0.7))
+        for (let i = 0; i < landPoints.length; i++) {
+          const p = rotateVec(landPoints[i], cosLng, sinLng, cosLat, sinLat);
+          if (p.z <= 0) continue;
+          const alpha = 0.22 + 0.56 * p.z;
+          const sz = 1.0 + 0.9 * p.z;
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.fillRect(cx + p.x * R - sz * 0.5, cy - p.y * R - sz * 0.5, sz, sz);
+        }
+
+        // Expanding surface rings (every 2s, disabled under reduced motion)
+        if (!isReducedMotion() && !paused) {
+          for (let i = activeRings.length - 1; i >= 0; i--) {
+            const ring = activeRings[i];
+            const age = (now - ring.born) / 1800;
+            if (age >= 1) {
+              activeRings.splice(i, 1);
+              continue;
+            }
+            const p = rotateVec(ring.vec, cosLng, sinLng, cosLat, sinLat);
+            if (p.z <= 0.05) continue;
+            const sx = cx + p.x * R;
+            const sy = cy - p.y * R;
+            ctx.strokeStyle = `rgba(${ring.rgb.r}, ${ring.rgb.g}, ${ring.rgb.b}, ${((1 - age) * 0.72 * p.z).toFixed(2)})`;
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3 + age * 22, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // Curved great-circle arcs (arcTime: 1000ms staggered by order)
+        for (let i = 0; i < arcSamples.length; i++) {
+          const entry = arcSamples[i];
+          const pts = entry.pts;
+          const phase = isReducedMotion()
+            ? 0.55
+            : (((now * 0.00055) + (entry.arc.order || 0) * 0.27) % 1.4) - 0.2;
+          const segStart = Math.max(0, Math.floor((phase - 0.52) * (pts.length - 1)));
+          const segEnd = Math.min(pts.length - 1, Math.floor(phase * (pts.length - 1)));
+
+          // Faint base track
+          ctx.beginPath();
+          let started = false;
+          for (let j = 0; j < pts.length; j++) {
+            const p = rotateVec(pts[j], cosLng, sinLng, cosLat, sinLat);
+            if (p.z < -0.05) { started = false; continue; }
+            const sx = cx + p.x * R, sy = cy - p.y * R;
+            if (!started) { ctx.moveTo(sx, sy); started = true; }
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.strokeStyle = `rgba(${entry.rgb.r}, ${entry.rgb.g}, ${entry.rgb.b}, 0.16)`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Bright animated pulse arc
+          if (segEnd > segStart) {
+            ctx.beginPath();
+            started = false;
+            for (let j = segStart; j <= segEnd; j++) {
+              const p = rotateVec(pts[j], cosLng, sinLng, cosLat, sinLat);
+              if (p.z < -0.05) { started = false; continue; }
+              const sx = cx + p.x * R, sy = cy - p.y * R;
+              if (!started) { ctx.moveTo(sx, sy); started = true; }
+              else ctx.lineTo(sx, sy);
+            }
+            ctx.strokeStyle = `rgba(${entry.rgb.r}, ${entry.rgb.g}, ${entry.rgb.b}, 0.92)`;
+            ctx.lineWidth = 1.65;
+            ctx.stroke();
+          }
+        }
+
+        // Source country markers
+        projectedMarkers = [];
+        for (let i = 0; i < markerVecs.length; i++) {
+          const mv = markerVecs[i];
+          const p = rotateVec(mv.vec, cosLng, sinLng, cosLat, sinLat);
+          if (p.z <= 0) continue;
+          const sx = cx + p.x * R;
+          const sy = cy - p.y * R;
+          const isHover = i === hoveredIdx;
+          projectedMarkers.push({ idx: i, x: sx, y: sy, data: mv.data });
+
+          ctx.fillStyle = `rgba(${mv.rgb.r}, ${mv.rgb.g}, ${mv.rgb.b}, ${(0.3 + 0.5 * p.z).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, isHover ? 9 : 6.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = isHover ? "#ffffff" : (mv.data.color || "#38bdf8");
+          ctx.beginPath();
+          ctx.arc(sx, sy, isHover ? 4.2 : 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (!document.hidden && (!paused || dragging)) {
+          rafId = requestAnimationFrame(draw);
+        }
+      }
+
+      function scheduleDraw() {
+        if (!rafId) rafId = requestAnimationFrame(draw);
+      }
+
+      function spawnRings() {
+        if (paused || isReducedMotion() || document.hidden || !markerVecs.length) return;
+        const picked = genRandomNumbers(0, markerVecs.length, Math.max(1, Math.floor((markerVecs.length * 3) / 5)));
+        const now = performance.now();
+        picked.forEach((idx) => {
+          const mv = markerVecs[idx];
+          activeRings.push({ vec: mv.vec, rgb: mv.rgb, born: now });
+        });
+        scheduleDraw();
+      }
+
+      function startRingTimer() {
+        if (ringTimer) clearInterval(ringTimer);
+        if (!paused && !isReducedMotion()) {
+          ringTimer = setInterval(spawnRings, 2000);
+          if (performance.now() - lastRingTime > 1500) {
+            lastRingTime = performance.now();
+            spawnRings();
+          }
+        }
+      }
+
+      function updateHover(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const mx = clientX - rect.left;
+        const my = clientY - rect.top;
+        let hit = null;
+        let best = 16;
+        for (let i = 0; i < projectedMarkers.length; i++) {
+          const pm = projectedMarkers[i];
+          const d = Math.hypot(mx - pm.x, my - pm.y);
+          if (d < best) { best = d; hit = pm; }
+        }
+        if (hit) {
+          hoveredIdx = hit.idx;
+          tooltip.style.left = hit.x + "px";
+          tooltip.style.top = hit.y + "px";
+          tooltip.style.opacity = "1";
+          tooltip.textContent = "";
+          const s = document.createElement("strong");
+          s.textContent = hit.data.name;
+          tooltip.appendChild(s);
+          const detail = hit.data.note ? ` · ${hit.data.count} imgs (${hit.data.note})` : ` · ${hit.data.count} imgs`;
+          tooltip.appendChild(document.createTextNode(detail));
+        } else {
+          hoveredIdx = -1;
+          tooltip.style.opacity = "0";
+        }
+        scheduleDraw();
+      }
+
+      stage.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        lastDrag = { x: e.clientX, y: e.clientY };
+        stage.setPointerCapture(e.pointerId);
+        scheduleDraw();
+      });
+      stage.addEventListener("pointermove", (e) => {
+        if (dragging) {
+          const dx = e.clientX - lastDrag.x;
+          const dy = e.clientY - lastDrag.y;
+          lastDrag = { x: e.clientX, y: e.clientY };
+          rotLng += dx * 0.007;
+          rotLat = Math.max(-1.05, Math.min(1.05, rotLat + dy * 0.007));
+          tooltip.style.opacity = "0";
+          scheduleDraw();
+        } else {
+          updateHover(e.clientX, e.clientY);
+        }
+      });
+      stage.addEventListener("pointerup", () => {
+        dragging = false;
+        scheduleDraw();
+      });
+      stage.addEventListener("pointerleave", () => {
+        dragging = false;
+        hoveredIdx = -1;
+        tooltip.style.opacity = "0";
+      });
+
+      btnToggle.addEventListener("click", () => {
+        paused = !paused;
+        btnToggle.textContent = paused ? "Play" : "Pause";
+        startRingTimer();
+        scheduleDraw();
+      });
+
+      btnTheme.addEventListener("click", () => {
+        const toLight = !wrap.classList.contains("light");
+        wrap.classList.toggle("light", toLight);
+        btnTheme.textContent = toLight ? "Dark" : "Light";
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && !paused) {
+          startRingTimer();
+          scheduleDraw();
+        } else if (ringTimer) {
+          clearInterval(ringTimer);
+          ringTimer = null;
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        resizeCanvas();
+        scheduleDraw();
+        reportHeight();
+      });
+
+      window.addEventListener("message", (e) => {
+        if (!e.data || e.data.type !== "streamlit:render") return;
+        const a = e.data.args || {};
+        if (a.title) titleEl.textContent = String(a.title);
+        if (a.subtitle) subEl.textContent = String(a.subtitle);
+        if (a.note) noteEl.textContent = String(a.note);
+        const sig = JSON.stringify({ m: a.markers || null, ar: a.arcs || null, t: a.theme || "dark" });
+        if (sig !== lastSig) {
+          lastSig = sig;
+          if (Array.isArray(a.markers) && a.markers.length) markers = a.markers;
+          if (Array.isArray(a.arcs) && a.arcs.length) arcs = a.arcs;
+          const toLight = a.theme === "light";
+          wrap.classList.toggle("light", toLight);
+          btnTheme.textContent = toLight ? "Dark" : "Light";
+          btnToggle.textContent = paused ? "Play" : "Pause";
+          rebuildGeometry();
+          resizeCanvas();
+          scheduleDraw();
+          startRingTimer();
+        }
+        reportHeight();
+      });
+
+      send("streamlit:componentReady", { apiVersion: 1 });
+      rebuildGeometry();
+      resizeCanvas();
+      btnToggle.textContent = paused ? "Play" : "Pause";
+      scheduleDraw();
+      startRingTimer();
+      reportHeight();
+    })();
+  </script>
+</body>
+</html>
