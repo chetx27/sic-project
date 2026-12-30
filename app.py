@@ -49,6 +49,7 @@ from fieldlens.components import (
     render_nav_pill,
     render_studio_canvas,
     render_text_flipping_board,
+    render_text_hover_effect,
 )
 from fieldlens.consistency import run_consistency_test
 from fieldlens.datasets import (
@@ -1117,6 +1118,38 @@ def render_studio_page(tax: Taxonomy, trained_metrics: Optional[dict], shortcut_
             llm_provider = st.selectbox("Assistant LLM", ["Local (No API Key)", "Gemini", "OpenAI", "Groq"], index=0)
             api_key = st.text_input(f"{llm_provider} API Key", type="password") if llm_provider != "Local (No API Key)" else ""
         st.caption(f"Device: `{device_label(device)}` · Detector: `{'ready' if det_probe.available else 'offline whole-image'}`")
+
+    # Camouflaged SVG outline watermark behind Studio (Aceternity Text Hover Effect)
+    watermark_text = "OPTICS"
+    st.markdown(
+        '<style>'
+        'div[data-testid="stAppViewContainer"],'
+        'div[data-testid="stMain"],'
+        'section[data-testid="stMain"] { background: transparent !important; background-color: transparent !important; }'
+        '.block-container .stElementContainer { position: relative; z-index: 1; }'
+        '.block-container .stElementContainer:has(#fl-studio-watermark),'
+        '.block-container .stElementContainer:has(iframe[title="fieldlens.components.fieldlens_text_hover_effect"]) {'
+        ' position: static !important; z-index: auto !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }'
+        '.block-container .stElementContainer:has(iframe[title="fieldlens.components.fieldlens_text_hover_effect"]) iframe {'
+        ' height: 0 !important; width: 0 !important; position: fixed !important; opacity: 0 !important; pointer-events: none !important; }'
+        '</style>'
+        '<div id="fl-studio-watermark" aria-hidden="true">'
+        '<svg id="fl-studio-hover-svg" data-theme="dark" viewBox="0 0 300 100" xmlns="http://www.w3.org/2000/svg">'
+        '<defs>'
+        '<linearGradient id="flTextGradient" gradientUnits="userSpaceOnUse" x1="0%" y1="0%" x2="100%" y2="0%"></linearGradient>'
+        '<radialGradient id="flRevealMask" gradientUnits="userSpaceOnUse" r="20%" cx="50%" cy="50%">'
+        '<stop offset="0%" stop-color="white" />'
+        '<stop offset="100%" stop-color="black" />'
+        '</radialGradient>'
+        '<mask id="flTextMask"><rect x="0" y="0" width="100%" height="100%" fill="url(#flRevealMask)" /></mask>'
+        '</defs>'
+        f'<text id="flHoverGhostText" x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" class="fl-wm-text fl-wm-ghost">{esc(watermark_text)}</text>'
+        f'<text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" class="fl-wm-text fl-wm-base fl-wm-draw">{esc(watermark_text)}</text>'
+        f'<text id="flHoverGradText" x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" stroke="url(#flTextGradient)" mask="url(#flTextMask)" class="fl-wm-text fl-wm-grad">{esc(watermark_text)}</text>'
+        '</svg></div>',
+        unsafe_allow_html=True,
+    )
+    render_text_hover_effect(text=watermark_text, duration=0.14, theme="dark", key="studio_hover_wm")
 
     # Proper Studio page header (crisp, minimal — generous space)
     has_active = st.session_state.get("active_result") is not None

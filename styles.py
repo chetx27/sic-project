@@ -1069,6 +1069,62 @@ div[data-testid="stImage"] img {
 }
 .spec-cell:last-child { border-right: none; }
 
+/* Studio camouflaged SVG outline watermark (Aceternity Text Hover Effect) */
+#fl-studio-watermark {
+  position: fixed;
+  top: clamp(92px, 14vh, 170px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, 86vw);
+  max-height: 46vh;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+#fl-studio-watermark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.fl-wm-text {
+  font-family: Helvetica, 'Inter Tight', Arial, sans-serif;
+  font-weight: 700;
+  font-size: 46px;
+  letter-spacing: 0.14em;
+  fill: transparent;
+}
+.fl-wm-base {
+  stroke: rgba(244, 242, 236, 0.055);
+  stroke-width: 0.35;
+}
+.fl-wm-ghost {
+  stroke: rgba(244, 242, 236, 0.085);
+  stroke-width: 0.35;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+.fl-wm-grad {
+  stroke-width: 0.38;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+svg[data-theme="light"] .fl-wm-base { stroke: rgba(23, 23, 23, 0.12); }
+svg[data-theme="light"] .fl-wm-ghost { stroke: rgba(23, 23, 23, 0.22); }
+.fl-wm-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fl-wm-draw {
+    animation: flStrokeDraw 4s ease-in-out both;
+  }
+}
+@keyframes flStrokeDraw {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; }
 }

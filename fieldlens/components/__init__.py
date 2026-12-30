@@ -29,6 +29,10 @@ _text_flipping_board_component = components.declare_component(
     "fieldlens_text_flipping_board",
     path=str(_COMPONENTS_ROOT / "text_flipping_board"),
 )
+_text_hover_effect_component = components.declare_component(
+    "fieldlens_text_hover_effect",
+    path=str(_COMPONENTS_ROOT / "text_hover_effect"),
+)
 
 
 def render_hero_experience(payload: Dict[str, Any], key: str = "fieldlens_hero") -> Optional[Dict[str, Any]]:
@@ -86,3 +90,24 @@ def render_text_flipping_board(
     if duration is not None:
         payload["duration"] = float(duration)
     _text_flipping_board_component(default=None, key=key, **payload)
+
+
+def render_text_hover_effect(
+    text: str = "OPTICS",
+    *,
+    duration: float = 0.0,
+    automatic: bool = False,
+    theme: str = "dark",
+    svg_id: str = "fl-studio-hover-svg",
+    key: str = "fieldlens_hover_bg",
+) -> None:
+    """Attach cursor-tracking Aceternity TextHoverEffect behavior to the Studio SVG backdrop."""
+    _text_hover_effect_component(
+        text=str(text),
+        duration=float(duration),
+        automatic=bool(automatic),
+        theme="light" if theme == "light" else "dark",
+        svg_id=str(svg_id),
+        default=None,
+        key=key,
+    )
