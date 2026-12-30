@@ -197,3 +197,19 @@ def test_background_ripple_effect_component_wired() -> None:
     assert "distance * 55" in src
     assert "prefers-reduced-motion: reduce" in src
     assert "streamlit:componentReady" in src
+
+
+def test_pointer_highlight_component_wired() -> None:
+    from pathlib import Path
+
+    init_src = Path("fieldlens/components/__init__.py").read_text(encoding="utf-8")
+    assert "def render_pointer_highlight_header(" in init_src
+    assert '"fieldlens_pointer_highlight"' in init_src
+
+    html_path = Path("fieldlens/components/pointer_highlight/index.html")
+    assert html_path.is_file()
+    src = html_path.read_text(encoding="utf-8")
+    assert "M14.082 2.182" in src
+    assert "#3b82f6" in src
+    assert "rotate(-90deg)" in src
+    assert "prefers-reduced-motion: reduce" in src

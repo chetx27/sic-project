@@ -48,6 +48,7 @@ from fieldlens.components import (
     render_copy_button,
     render_hero_experience,
     render_nav_pill,
+    render_pointer_highlight_header,
     render_studio_canvas,
     render_text_flipping_board,
     render_text_hover_effect,
@@ -1604,14 +1605,7 @@ def render_models_page(
 ) -> None:
     """Engineering specs, accuracy-vs-shortcut gap chart, threshold simulator & dataset audit (distinct from How It Works)."""
     det = probe_detector_availability()
-    st.markdown(
-        '<div class="page-head"><div>'
-        '<div class="page-eyebrow">Empirical Lab · Weights &amp; Audits</div>'
-        '<h1 class="page-title">Measured <em>signal</em> vs. shortcuts.</h1>'
-        '<p class="page-sub">Quantitative inspection of active weights, real accuracy gaps above trivial baselines, confidence-gating trade-offs, and manifest provenance.</p>'
-        "</div></div>",
-        unsafe_allow_html=True,
-    )
+    render_pointer_highlight_header(key="models_pointer_head")
 
     # Interactive Model Spec Sheet (distinct from How It Works pipeline flow!)
     specs = {

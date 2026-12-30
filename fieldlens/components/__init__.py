@@ -37,6 +37,10 @@ _background_ripple_component = components.declare_component(
     "fieldlens_background_ripple_effect",
     path=str(_COMPONENTS_ROOT / "background_ripple_effect"),
 )
+_pointer_highlight_component = components.declare_component(
+    "fieldlens_pointer_highlight",
+    path=str(_COMPONENTS_ROOT / "pointer_highlight"),
+)
 
 
 def render_hero_experience(payload: Dict[str, Any], key: str = "fieldlens_hero") -> Optional[Dict[str, Any]]:
@@ -145,6 +149,32 @@ def render_background_ripple_effect(
         title_suffix=str(title_suffix),
         subtitle=str(subtitle),
         hint=str(hint),
+        theme="light" if theme == "light" else "dark",
+        default=None,
+        key=key,
+    )
+
+
+def render_pointer_highlight_header(
+    *,
+    eyebrow: str = "Empirical Lab · Weights & Audits",
+    prefix: str = "Measured",
+    highlight: str = "signal",
+    suffix: str = "vs. shortcuts.",
+    subtitle: str = (
+        "Quantitative inspection of active weights, real accuracy gaps above trivial baselines, "
+        "confidence-gating trade-offs, and manifest provenance."
+    ),
+    theme: str = "dark",
+    key: str = "fieldlens_pointer_highlight",
+) -> None:
+    """Render the Models header with Aceternity PointerHighlight animation."""
+    _pointer_highlight_component(
+        eyebrow=str(eyebrow),
+        prefix=str(prefix),
+        highlight=str(highlight),
+        suffix=str(suffix),
+        subtitle=str(subtitle),
         theme="light" if theme == "light" else "dark",
         default=None,
         key=key,
