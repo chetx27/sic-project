@@ -813,16 +813,17 @@ div[data-testid="stSlider"] label p {
 
 .section-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 1rem;
-  margin: 1.5rem 0 0.75rem 0;
-  padding-bottom: 0.45rem;
+  gap: 0.4rem 1rem;
+  margin: 2.35rem 0 1.05rem 0;
+  padding-bottom: 0.55rem;
   border-bottom: 1px solid var(--line);
 }
 .section-bar h4 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 600;
   color: var(--ink);
 }
@@ -833,6 +834,7 @@ div[data-testid="stSlider"] label p {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+.v-gap { height: 1.15rem; }
 
 .role-ledger {
   border-top: 1px solid var(--line-hi);
@@ -914,19 +916,21 @@ div[data-testid="stImage"] img {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  margin: 0.75rem 0 1rem 0;
+  margin: 1.6rem 0 0.4rem 0;
 }
 @media (max-width: 780px) {
   .studio-guide-grid { grid-template-columns: 1fr; }
+  .sg-cell { border-right: none; border-bottom: 1px solid var(--line); padding: 1rem 0.25rem; }
+  .sg-cell:last-child { border-bottom: none; }
 }
 .sg-cell {
-  padding: 0.95rem 1rem;
+  padding: 1.2rem 1.25rem;
   border-right: 1px solid var(--line);
 }
 .sg-cell:last-child { border-right: none; }
 .sg-num {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   color: var(--muted);
   letter-spacing: 0.14em;
 }
@@ -934,13 +938,59 @@ div[data-testid="stImage"] img {
   font-size: 0.96rem;
   font-weight: 600;
   color: var(--ink);
-  margin: 0.25rem 0 0.22rem 0;
+  margin: 0.3rem 0 0.2rem 0;
 }
 .sg-desc {
   font-size: 0.80rem;
   color: var(--muted);
-  line-height: 1.45;
+  line-height: 1.5;
   margin: 0;
+}
+
+/* Mobile-first breathing room across all Streamlit workspace layouts */
+@media (max-width: 768px) {
+  .page-head {
+    padding: 1.15rem 0 1.35rem 0;
+    margin-bottom: 1.5rem;
+    gap: 0.85rem;
+  }
+  .page-title {
+    font-size: clamp(1.85rem, 8.5vw, 2.5rem);
+    line-height: 1.02;
+  }
+  .page-sub { font-size: 0.88rem; }
+  .studio-chips { gap: 0.38rem; }
+  .st-chip { font-size: 0.60rem; padding: 0.28rem 0.56rem; }
+  .verdict-slab { padding: 1.25rem 1.15rem; margin-top: 0.65rem; margin-bottom: 1.1rem; }
+  .v-title { font-size: clamp(1.55rem, 7vw, 2.05rem); }
+  .slab { padding: 1.05rem 1rem; margin-bottom: 1.05rem; }
+  .sample-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+  .nn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+  .stat-strip, .stat-strip.cols-5, .stat-strip.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 1.15rem 0;
+  }
+  .stat-cell {
+    padding: 0.85rem 0.7rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .stat-cell:nth-child(even) { border-right: none; }
+  div[data-testid="stRadio"] > div[role="radiogroup"] {
+    flex-wrap: wrap !important;
+    gap: 0.48rem !important;
+  }
+  div[data-testid="stRadio"] label { padding: 0.36rem 0.78rem !important; }
+  .stButton > button, .stDownloadButton > button {
+    min-height: 2.75rem !important;
+    font-size: 0.76rem !important;
+  }
+  div[data-testid="stHorizontalBlock"] {
+    gap: 0.85rem !important;
+  }
+}
+@media (max-width: 440px) {
+  .sample-strip { grid-template-columns: 1fr; }
+  .nn-grid { grid-template-columns: 1fr; }
 }
 
 /* How It Works — interactive scenario & outcome cards */
