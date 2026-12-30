@@ -17,6 +17,19 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from PIL import Image, ImageOps
 
+from fieldlens.detection import detect_objects, probe_detector_availability
+from fieldlens.open_world import (
+    build_crop_task_breakdown,
+    build_road_task_breakdown,
+    run_hierarchical_open_world,
+)
+from fieldlens.orchestrator import (
+    build_copyable_summary,
+    detect_model_disagreement,
+    score_type_explanation,
+)
+from fieldlens.taxonomy import Taxonomy, load_taxonomy
+
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -204,9 +217,30 @@ class ClassificationResult:
     verdict_kind: str = "trained_match"
     open_world_outside_trained: bool = False
     siglip_max_sigmoid: Optional[float] = None
+    outcome_code: str = "confident"
+    lineage_text: str = ""
+    plain_explanation: str = ""
+    disagreement_note: Optional[str] = None
+    task_breakdown: Optional[List[Dict[str, object]]] = None
+    detector_status: str = ""
+    detector_available: bool = False
+    detector_objects: Optional[List[Dict[str, object]]] = None
+    branch_top3: Optional[List[Dict[str, object]]] = None
+    score_type_note: Optional[Dict[str, str]] = None
+    copyable_summary: str = ""
 
     def to_json_dict(self) -> Dict[str, object]:
         return asdict(self)
+
+
+_CACHED_TAXONOMY: Optional[Taxonomy] = None
+
+
+def get_taxonomy() -> Taxonomy:
+    global _CACHED_TAXONOMY
+    if _CACHED_TAXONOMY is None:
+        _CACHED_TAXONOMY = load_taxonomy()
+    return _CACHED_TAXONOMY
 
 
 def get_best_device() -> str:
@@ -565,8 +599,10 @@ def classify_image(
     cam_target_rank: int = 0,
     retrieval_bundle: Optional[Tuple[np.ndarray, Dict[str, object]]] = None,
     image_sha256: Optional[str] = None,
+    taxonomy: Optional[Taxonomy] = None,
+    enable_detector: bool = True,
 ) -> Tuple[ClassificationResult, Optional[np.ndarray], np.ndarray]:
-    """Run timm ImageNet-1K, OpenCLIP zero-shot, trained probes, retrieval, and Grad-CAM/++."""
+    """Run timm ImageNet-1K, hierarchical open-world VLM, trained probes, detector check, retrieval, and Grad-CAM/++."""
     import torch
 
     t_total0 = time.perf_counter()
@@ -597,50 +633,84 @@ def classify_image(
     ]
     timm_ent = normalized_entropy(probs.tolist())
 
-    # 3. OpenCLIP zero-shot forward pass with multi-template prompt ensembling
+    # 3. Open-world vision-language pass (hierarchical taxonomy with fallback to DOMAIN_LABELS)
     clip_model, clip_preprocess, clip_tokenizer = clip_bundle
-    base_labels = list(DOMAIN_LABELS.get(domain_mode, DOMAIN_LABELS["All Domains (Auto)"]))
+    tax = taxonomy if taxonomy is not None else get_taxonomy()
     extra = [c.strip() for c in custom_labels if c.strip()]
-    candidate_labels = list(dict.fromkeys(extra + base_labels)) if extra else base_labels
+    domain_hint_map = {
+        "Fruits": "fruits",
+        "Roads": "roads",
+        "Crops": "crops",
+        "Animals": "animals",
+        "Plants": "plants",
+        "General Objects": "general_objects",
+    }
+    dom_hint = domain_hint_map.get(domain_mode)
 
     t2 = time.perf_counter()
     clip_img = clip_preprocess(rgb).unsqueeze(0).to(device)
     with torch.no_grad():
         img_feat = clip_model.encode_image(clip_img)
         img_feat = img_feat / img_feat.norm(dim=-1, keepdim=True)
+    clip_vec_np = img_feat[0].cpu().numpy().astype(np.float32)
 
-        text_embs = []
-        for lbl in candidate_labels:
-            phrase = lbl if " " in lbl else (f"an {lbl}" if lbl[0].lower() in "aeiou" else f"a {lbl}")
-            templated = [tpl.format(phrase) for tpl in CLIP_TEMPLATES]
-            tokens = clip_tokenizer(templated).to(device)
-            feats = clip_model.encode_text(tokens)
-            feats = feats / feats.norm(dim=-1, keepdim=True)
-            mean_feat = feats.mean(dim=0)
-            mean_feat = mean_feat / mean_feat.norm(dim=-1, keepdim=True)
-            text_embs.append(mean_feat)
-        txt_feat = torch.stack(text_embs, dim=0)
-
-        logit_scale = clip_model.logit_scale.exp().clamp(max=100.0)
-        raw_logits = logit_scale * img_feat @ txt_feat.T
-        logit_bias = getattr(clip_model, "logit_bias", None)
-        siglip_max_sigmoid: Optional[float] = None
-        if logit_bias is not None:
-            raw_logits = raw_logits + logit_bias
-            siglip_max_sigmoid = round(float(torch.sigmoid(raw_logits[0]).max().item()), 4)
-        clip_probs = raw_logits.softmax(dim=-1)[0].cpu().numpy()
-    clip_forward_ms = (time.perf_counter() - t2) * 1000.0
-
-    c_idx = np.argsort(clip_probs)[::-1][:5]
-    clip_top5 = [
-        RankedPrediction(
-            label=candidate_labels[int(i)],
-            probability=round(float(clip_probs[int(i)]), 4),
-            percentage=round(float(clip_probs[int(i)]) * 100.0, 2),
+    ow_res = None
+    siglip_max_sigmoid: Optional[float] = None
+    if tax.nodes:
+        ow_res = run_hierarchical_open_world(
+            clip_vec_np,
+            clip_model,
+            clip_tokenizer,
+            tax,
+            device=device,
+            model_id=clip_model_label,
+            domain_hint=dom_hint,
+            custom_labels=extra,
+            top_k=5,
         )
-        for i in c_idx
-    ]
-    clip_ent = normalized_entropy(clip_probs.tolist())
+        siglip_max_sigmoid = ow_res.siglip_max_sigmoid
+        clip_top5 = [
+            RankedPrediction(
+                label=c.canonical_name,
+                probability=c.relative_score,
+                percentage=round(c.relative_score * 100.0, 2),
+            )
+            for c in ow_res.candidates[:5]
+        ]
+        clip_ent = ow_res.entropy_norm
+    else:
+        base_labels = list(DOMAIN_LABELS.get(domain_mode, DOMAIN_LABELS["All Domains (Auto)"]))
+        candidate_labels = list(dict.fromkeys(extra + base_labels)) if extra else base_labels
+        with torch.no_grad():
+            text_embs = []
+            for lbl in candidate_labels:
+                phrase = lbl if " " in lbl else (f"an {lbl}" if lbl[0].lower() in "aeiou" else f"a {lbl}")
+                templated = [tpl.format(phrase) for tpl in CLIP_TEMPLATES]
+                tokens = clip_tokenizer(templated).to(device)
+                feats = clip_model.encode_text(tokens)
+                feats = feats / feats.norm(dim=-1, keepdim=True)
+                mean_feat = feats.mean(dim=0)
+                mean_feat = mean_feat / mean_feat.norm(dim=-1, keepdim=True)
+                text_embs.append(mean_feat)
+            txt_feat = torch.stack(text_embs, dim=0)
+            logit_scale = clip_model.logit_scale.exp().clamp(max=100.0)
+            raw_logits = logit_scale * img_feat @ txt_feat.T
+            logit_bias = getattr(clip_model, "logit_bias", None)
+            if logit_bias is not None:
+                raw_logits = raw_logits + logit_bias
+                siglip_max_sigmoid = round(float(torch.sigmoid(raw_logits[0]).max().item()), 4)
+            clip_probs = raw_logits.softmax(dim=-1)[0].cpu().numpy()
+        c_idx = np.argsort(clip_probs)[::-1][:5]
+        clip_top5 = [
+            RankedPrediction(
+                label=candidate_labels[int(i)],
+                probability=round(float(clip_probs[int(i)]), 4),
+                percentage=round(float(clip_probs[int(i)]) * 100.0, 2),
+            )
+            for i in c_idx
+        ]
+        clip_ent = normalized_entropy(clip_probs.tolist())
+    clip_forward_ms = (time.perf_counter() - t2) * 1000.0
 
     # 3b. Real calibrated winning domain model (respects explicit domain_mode override!)
     trained_domain: Optional[str] = None
@@ -699,6 +769,37 @@ def classify_image(
         clip_vec_ret = img_feat[0].cpu().numpy().astype(np.float32)
         neighbors = query_nearest_neighbors(clip_vec_ret, retrieval_bundle, top_k=5)
 
+    # 3d. Honest optional multi-object detector probe (never fabricates bounding boxes)
+    det_report = detect_objects(rgb) if enable_detector else probe_detector_availability()
+
+    # 3e. Separate domain task breakdowns for Crops and Roads
+    with torch.no_grad():
+        ls_val = float(clip_model.logit_scale.exp().clamp(max=100.0).item())
+        lb_obj = getattr(clip_model, "logit_bias", None)
+        lb_val: Optional[float] = float(lb_obj.item()) if lb_obj is not None else None
+
+    task_breakdown_dicts: List[Dict[str, object]] = []
+    if tax.nodes:
+        active_dom = explicit_domain or trained_domain or (ow_res.broad_branch.domain if (ow_res and ow_res.broad_branch) else "")
+        sp_pair = (trained_top5[0].label, trained_top5[0].probability) if trained_top5 else None
+        if active_dom == "crops":
+            task_breakdown_dicts = [
+                asdict(t)
+                for t in build_crop_task_breakdown(
+                    clip_vec_np, clip_model, clip_tokenizer, tax, device, clip_model_label, ls_val, lb_val,
+                    specialist_top1=sp_pair if trained_domain == "crops" else None,
+                )
+            ]
+        elif active_dom == "roads":
+            task_breakdown_dicts = [
+                asdict(t)
+                for t in build_road_task_breakdown(
+                    clip_vec_np, clip_model, clip_tokenizer, tax, device, clip_model_label, ls_val, lb_val,
+                    specialist_top1=sp_pair if trained_domain == "roads" else None,
+                    detector_available=det_report.available,
+                )
+            ]
+
     # 4. Real Grad-CAM / Grad-CAM++ on selected timm ImageNet-1K class (default: top-1)
     safe_rank = max(0, min(int(cam_target_rank), len(top_idx) - 1))
     cam_target_idx = int(top_idx[safe_rank])
@@ -724,15 +825,22 @@ def classify_image(
             gradcam_error = f"{type(exc).__name__}: {exc}"
         gradcam_ms = (time.perf_counter() - t3) * 1000.0
 
-    # 3-state verdict routing:
-    #   1. trained_match  -> in-scope 19-class calibrated head (unless open-world detects an unlisted object)
-    #   2. open_world     -> zero-shot SigLIP / OpenCLIP across 95+ labels
-    #   3. uncertain      -> low confidence (< 50% relative or low SigLIP match)
-    top_clip_lbl = clip_top5[0].label.lower().strip()
-    top_clip_in_trained = top_clip_lbl in REFERENCE_MAP
+    # Disagreement check across Specialist vs Open-World vs ImageNet-1K
+    disagreement_note = detect_model_disagreement(
+        specialist_top1=(trained_top5[0].label, trained_top5[0].probability) if trained_top5 else None,
+        open_world_top1=(clip_top5[0].label, clip_top5[0].probability) if clip_top5 else None,
+        timm_top1=(timm_top5[0].label, timm_top5[0].probability) if timm_top5 else None,
+        taxonomy=tax if tax.nodes else None,
+    )
+
+    # 5-outcome honest routing across Specialist + Hierarchical Open-World
+    top_clip_lbl = clip_top5[0].label.lower().strip() if clip_top5 else ""
+    top_ow_trained = bool(ow_res and ow_res.candidates and ow_res.candidates[0].support_status == "TRAINED")
+    top_clip_in_trained = top_ow_trained or (top_clip_lbl in REFERENCE_MAP)
     open_world_override = (
         explicit_domain is None
         and not top_clip_in_trained
+        and bool(clip_top5)
         and (
             clip_top5[0].probability >= 0.65
             or (siglip_max_sigmoid is not None and siglip_max_sigmoid >= 0.40)
@@ -745,26 +853,59 @@ def classify_image(
         and not open_world_override
         and (explicit_domain is not None or (trained_domain_prob or 0.0) >= 0.70)
     )
+
     if use_trained:
         primary = trained_top5[0]
         primary_src = f"Trained {trained_domain} model ({trained_probes[trained_domain]['feature_mode']} {trained_probes[trained_domain]['model_kind']})"
         verdict_kind = "trained_match"
         outside_trained = False
+        sp_node = tax.by_specialist.get((str(trained_domain).lower(), primary.label.lower())) if tax.nodes else None
+        lineage_text = tax.lineage_text(sp_node.id) if sp_node else f"{str(trained_domain).title()} → {primary.label.replace('_', ' ')}"
+        if primary.probability >= 0.80 and not disagreement_note:
+            outcome_code = "confident"
+            plain_explanation = (
+                f"Clear match for {primary.label.replace('_', ' ')} using the calibrated {trained_domain} specialist model "
+                f"({primary.percentage:.1f}% classifier probability)."
+            )
+        elif primary.probability >= 0.60:
+            outcome_code = "likely"
+            plain_explanation = (
+                f"Likely {primary.label.replace('_', ' ')} ({primary.percentage:.1f}% classifier probability). "
+                + (disagreement_note or "Verify against alternative classes and dataset caveats.")
+            )
+        else:
+            outcome_code = "alternatives"
+            alt_names = ", ".join(p.label.replace("_", " ") for p in trained_top5[:3])
+            plain_explanation = (
+                f"Split specialist confidence among {alt_names}. Review open-world candidates before deciding."
+            )
     else:
-        primary = clip_top5[0]
+        primary = clip_top5[0] if clip_top5 else RankedPrediction("Unrecognized", 0.0, 0.0)
         vlm_tag = "SigLIP" if "siglip" in clip_model_label.lower() else "OpenCLIP"
         primary_src = f"{vlm_tag} Zero-Shot ({clip_model_label})"
         outside_trained = not top_clip_in_trained
         verdict_kind = "open_world"
+        if ow_res is not None:
+            outcome_code = ow_res.outcome_code
+            lineage_text = ow_res.lineage_text
+            plain_explanation = ow_res.plain_explanation
+        else:
+            outcome_code = "likely" if primary.probability >= 0.40 else "alternatives"
+            lineage_text = f"Open-World → {primary.label}"
+            plain_explanation = f"Open-vocabulary relative match: {primary.label} ({primary.percentage:.1f}%)."
 
     conf_floor = 0.50 if verdict_kind == "open_world" else 0.60
-    is_uncertain = primary.probability < conf_floor
+    is_uncertain = primary.probability < conf_floor or outcome_code in {"likely", "alternatives", "general_only", "unsupported"}
     if siglip_max_sigmoid is not None and siglip_max_sigmoid < 0.08:
         is_uncertain = True
-    if is_uncertain:
+        outcome_code = "unsupported"
+    if is_uncertain and verdict_kind == "trained_match":
+        verdict_kind = "uncertain"
+    elif outcome_code in {"alternatives", "general_only", "unsupported"}:
         verdict_kind = "uncertain"
     uncertainty_reason = (
-        f"Top score is {primary.percentage:.1f}% (< {int(conf_floor * 100)}% threshold); check alternatives or try SigLIP 2 / Custom Labels."
+        f"Outcome '{outcome_code}' — top score is {primary.percentage:.1f}% (threshold {int(conf_floor * 100)}%). "
+        "Review alternatives, lineage, or try SigLIP 2 / Custom Labels."
         if is_uncertain
         else None
     )
@@ -811,5 +952,16 @@ def classify_image(
         verdict_kind=verdict_kind,
         open_world_outside_trained=outside_trained,
         siglip_max_sigmoid=siglip_max_sigmoid,
+        outcome_code=outcome_code,
+        lineage_text=lineage_text,
+        plain_explanation=plain_explanation,
+        disagreement_note=disagreement_note,
+        task_breakdown=task_breakdown_dicts or None,
+        detector_status=det_report.status_message,
+        detector_available=det_report.available,
+        detector_objects=[asdict(o) for o in det_report.objects] if det_report.objects else None,
+        branch_top3=[asdict(b) for b in ow_res.branch_top3] if ow_res else None,
+        score_type_note=score_type_explanation(),
     )
+    result.copyable_summary = build_copyable_summary(result.to_json_dict())
     return result, gradcam_overlay, cropped_u8
