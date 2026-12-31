@@ -19,36 +19,6 @@ FieldLens is an image recognition app written in Python with Streamlit, PyTorch 
 | Automated tests | 65, run in CI with a lint pass |
 | Runs on | CPU, NVIDIA GPU (CUDA) or Apple Silicon (MPS) |
 
-## Contents
-
-- [The short version](#the-short-version)
-- [The problem](#the-problem)
-- [Using the live app](#using-the-live-app)
-- [What runs on the hosted app](#what-runs-on-the-hosted-app)
-- [Page by page](#page-by-page)
-- [A five minute walkthrough](#a-five-minute-walkthrough)
-- [How it works](#how-it-works)
-- [The inference pipeline step by step](#the-inference-pipeline-step-by-step)
-- [How the five outcomes are decided](#how-the-five-outcomes-are-decided)
-- [The taxonomy](#the-taxonomy)
-- [The dataset](#the-dataset)
-- [Training and model selection](#training-and-model-selection)
-- [Results](#results)
-- [Shortcut baselines and generalisation](#shortcut-baselines-and-generalisation)
-- [Our earlier Keras models](#our-earlier-keras-models)
-- [Privacy and consent](#privacy-and-consent)
-- [Tech stack](#tech-stack)
-- [Repository layout](#repository-layout)
-- [Running it locally](#running-it-locally)
-- [Reproducing our results](#reproducing-our-results)
-- [Testing and deployment](#testing-and-deployment)
-- [Limitations and known issues](#limitations-and-known-issues)
-- [What we would do next](#what-we-would-do-next)
-- [Questions we expect](#questions-we-expect)
-- [Glossary](#glossary)
-- [Team](#team)
-- [References and licences](#references-and-licences)
-
 ## Tech stack
 
 | Layer | Tool | Why we chose it |
