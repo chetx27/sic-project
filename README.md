@@ -607,10 +607,6 @@ xychart-beta
 
 On India the model does worse than guessing among three classes. The roads model does not transfer to new places, and more images from each target country would be needed before anyone relied on it.
 
-### Crops restricted to shared species
-
-Some plant species in our data appear only as healthy or only as diseased, so recognising the species would give away the answer. Restricting both training and testing to the nine species that have both gives **68.3% accuracy and 65.4% macro F1** (1,217 training images, 290 test images).
-
 ### Classic CNN comparison
 
 `scripts/benchmark_cnns.py` compares five well-known networks, each frozen with a logistic regression on top, using the same splits. Values are test accuracy.
@@ -660,14 +656,6 @@ The crops figure shows why this matters. It is 96.7% here and 72.1% with the gro
 </details>
 
 We also tested a zero-shot domain router with SigLIP (`google/siglip-base-patch16-224`) on 80 images, 20 per domain. It accepted 71, routed all 71 correctly and rejected 9, giving 88.8% overall. The sample is small, and rejection of images from outside the four domains has not been evaluated on its own.
-
-## Privacy and consent
-
-- Nothing is saved unless you press **Save run**, submit a correction or switch on auto-save.
-- The image itself is never written to the database. A saved row holds the filename, a SHA-256 hash, the predicted labels and scores, timing, and any correction or note you typed.
-- Corrections are **never** used for training automatically. They can be exported after review, and the export is marked `auto_train_allowed: false`.
-- **On the hosted app the history is shared by everyone using that server**, and it is not permanent. Do not put personal information in filenames or notes.
-- If you choose an external language model, your API key is held only for your session, but it does pass through the app server on its way to the provider. The app does not write it to disk.
 
 
 ## Repository layout
