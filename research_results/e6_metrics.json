@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "device": "mps",
+  "n_per_domain": 10,
+  "n_total": 40,
+  "domains": {
+    "animals": {
+      "head_type": "exact saved (fusion_linear)",
+      "mean_del_auc": {
+        "imagenet_gcampp": 0.9727,
+        "aligned_gcam": 0.9768,
+        "aligned_gcampp": 0.9714,
+        "random": 0.9768
+      },
+      "mean_ins_auc": {
+        "imagenet_gcampp": 0.9866,
+        "aligned_gcam": 0.9921,
+        "aligned_gcampp": 0.9927,
+        "random": 0.9786
+      },
+      "mean_spearman_imnet_vs_aligned": 0.4085,
+      "mean_iou25_imnet_vs_aligned": 0.4764,
+      "mean_cbr_imnet": 6.3296,
+      "mean_cbr_aligned": 4.0019
+    },
+    "crops": {
+      "head_type": "aux convnext_linear (40/cls train; saved head is CLIP-only)",
+      "mean_del_auc": {
+        "imagenet_gcampp": 0.5374,
+        "aligned_gcam": 0.5344,
+        "aligned_gcampp": 0.5699,
+        "random": 0.5926
+      },
+      "mean_ins_auc": {
+        "imagenet_gcampp": 0.6239,
+        "aligned_gcam": 0.6204,
+        "aligned_gcampp": 0.563,
+        "random": 0.5868
+      },
+      "mean_spearman_imnet_vs_aligned": 0.0063,
+      "mean_iou25_imnet_vs_aligned": 0.2625,
+      "mean_cbr_imnet": 5.515,
+      "mean_cbr_aligned": 0.4244
+    },
+    "fruits": {
+      "head_type": "aux convnext_linear (40/cls train; saved head is CLIP-only)",
+      "mean_del_auc": {
+        "imagenet_gcampp": 0.6691,
+        "aligned_gcam": 0.6537,
+        "aligned_gcampp": 0.6815,
+        "random": 0.6931
+      },
+      "mean_ins_auc": {
+        "imagenet_gcampp": 0.7271,
+        "aligned_gcam": 0.7404,
+        "aligned_gcampp": 0.7166,
+        "random": 0.7
+      },
+      "mean_spearman_imnet_vs_aligned": 0.3227,
+      "mean_iou25_imnet_vs_aligned": 0.3541,
+      "mean_cbr_imnet": 2.7361,
+      "mean_cbr_aligned": 4.9747
+    },
+    "roads": {
+      "head_type": "exact saved (fusion_mlp)",
+      "mean_del_auc": {
+        "imagenet_gcampp": 0.5862,
+        "aligned_gcam": 0.5278,
+        "aligned_gcampp": 0.5649,
+        "random": 0.634
+      },
+      "mean_ins_auc": {
+        "imagenet_gcampp": 0.6176,
+        "aligned_gcam": 0.6934,
+        "aligned_gcampp": 0.6753,
+        "random": 0.6424
+      },
+      "mean_spearman_imnet_vs_aligned": 0.3018,
+      "mean_iou25_imnet_vs_aligned": 0.3965,
+      "mean_cbr_imnet": 1.8325,
+      "mean_cbr_aligned": 0.97
+    }
+  },
+  "notes": "Animals (fusion_linear) and Roads (fusion_mlp) differentiate the EXACT saved production weights through ConvNeXt-Base stages[-1] with each image's CLIP vector held fixed. Crops and Fruits saved heads are CLIP-only (512-d), so E6 fits auxiliary convnext_linear heads on a balanced 40-image/class train subset strictly for spatial attribution evaluation.",
+  "overall": {
+    "mean_del_auc": {
+      "imagenet_gcampp": 0.6914,
+      "aligned_gcam": 0.6732,
+      "aligned_gcampp": 0.6969,
+      "random": 0.7241
+    },
+    "mean_ins_auc": {
+      "imagenet_gcampp": 0.7388,
+      "aligned_gcam": 0.7616,
+      "aligned_gcampp": 0.7369,
+      "random": 0.7269
+    },
+    "elapsed_s": 371.95
+  }
+}
